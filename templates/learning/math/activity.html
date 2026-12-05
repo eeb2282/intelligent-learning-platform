@@ -2,15 +2,16 @@
 {% load ilp static %}
 {% block title %}{{ skill.title }}{% endblock %}
 {% block content %}
-<p><a href="{{ lesson_url }}">← {{ skill.title }}</a> · <span class="mode mode-{{ mode }}">{{ mode_label }}</span></p>
+<p class="crumbs"><a href="{{ lesson_url }}">← {{ skill.title }}</a> <span class="mode mode-{{ mode }}">{{ mode_label }}</span></p>
 {% if mode == "independent" %}<p class="small muted">On your own: no hints this time. You get one try, then we'll look at it together.</p>{% endif %}
 <section class="card question">
   <h1 class="prompt">{{ item.prompt }}</h1>
   {% if feedback %}
     <div class="feedback fb-{{ feedback.status }}" role="status">
-      <p>{% if feedback.status == "correct" %}✅ {% elif feedback.status == "invalid" %}✋ {% else %}🔎 {% endif %}{{ feedback.message }}</p>
+      {% if feedback.status == "correct" %}<p class="cheer"><span class="cheer-star" aria-hidden="true">⭐</span>{{ cheer }}</p>
+      {% else %}<p>{% if feedback.status == "invalid" %}✋ {% else %}🔎 {% endif %}{{ feedback.message }}</p>{% endif %}
       {% if feedback.remediation and feedback.status != "correct" %}<p class="small">This might help: <a href="{% url 'math_lesson' feedback.remediation.code %}">{{ feedback.remediation.title }}</a></p>{% endif %}
-      {% if not closed and feedback.status != "invalid" %}<p class="small">Try again{% if mode == "practice" %}, or use a hint{% endif %}.</p>{% endif %}
+      {% if not closed and feedback.status != "invalid" and feedback.code != "UNKNOWN_ERROR" %}<p class="small">Try again{% if mode == "practice" %}, or use a hint{% endif %}.</p>{% endif %}
     </div>
   {% endif %}
   <form method="post" id="mathform">{% csrf_token %}

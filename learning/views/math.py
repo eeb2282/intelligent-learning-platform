@@ -17,6 +17,7 @@ from domain.math.skills import CONTENT_VERSION
 
 from .. import services
 
+CHEERS = ("Brilliant!", "You got it!", "Spot on!", "Great thinking!", "Nailed it!", "Super!")
 MODES = {"practice": "Practice", "independent": "Check myself", "transfer": "Story problem", "review": "Review", "delayed": "Memory check"}
 PRACTICE_TRIES = 2
 
@@ -171,4 +172,5 @@ def activity(request, code, mode):
         "answer_text": dmath.answer_text(it) if closed else None, "proj": proj,
         "can_show_solution": mode == "practice" and act.tries > 0 and not closed,
         "lesson_url": reverse("math_lesson", args=[code]),
-        "prev": _prev_response(request) if feedback and not closed else {}})
+        "prev": _prev_response(request) if feedback and not closed else {},
+        "cheer": CHEERS[act.id.int % len(CHEERS)]})

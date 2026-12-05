@@ -184,7 +184,7 @@ class MathTests(Base):
         a, b = it.engine_item.args
         r = self.client.post(reverse("math_activity", args=["M20-N2", "practice"]),
                              {"activity": str(act.id), "try": 0, "answer": str(a + b), "path": ", ".join(str(x) for x in range(a, a + b + 1)), "action": "submit"})
-        self.assertContains(r, "Correct")
+        self.assertContains(r, 'class="cheer"')
 
 
 class RecommendationTests(Base):

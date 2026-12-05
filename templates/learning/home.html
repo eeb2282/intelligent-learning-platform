@@ -33,8 +33,8 @@
       <span class="orb">
         <svg class="ring" viewBox="0 0 80 80" aria-hidden="true">
           <circle class="ring-track" cx="40" cy="40" r="34"/>
-          <circle class="ring-started" cx="40" cy="40" r="34" stroke-dasharray="{{ c.started_len }} 999"/>
-          <circle class="ring-mastered" cx="40" cy="40" r="34" stroke-dasharray="{{ c.mastered_len }} 999"/>
+          {% if c.started %}<circle class="ring-started" cx="40" cy="40" r="34" stroke-dasharray="{{ c.started_len }} 999"/>{% endif %}
+          {% if c.mastered %}<circle class="ring-mastered" cx="40" cy="40" r="34" stroke-dasharray="{{ c.mastered_len }} 999"/>{% endif %}
         </svg>
         <span class="orb-icon" aria-hidden="true">{{ c.a.icon }}</span>
       </span>
