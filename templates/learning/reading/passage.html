@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'reading_home' %}">← Reading</a>{% if mode == "transfer" %} · <span class="mode mode-independent">On your own</span>{% endif %}</p>
+<h1>{{ p.title }}</h1>
+<form method="post" class="reading-layout">{% csrf_token %}
+  <input type="hidden" name="q" value="{{ qi }}"><input type="hidden" name="try" value="{{ act.tries }}">
+  <article class="passage" aria-label="Passage">
+    {% for para in paragraphs %}
+      <p class="para{% if reread == forloop.counter %} reread{% endif %}"><span class="para-num" aria-hidden="true">{{ forloop.counter }}</span>
+      {% for s in para %}<label class="sent{% if s.selected %} picked{% endif %}"><input type="checkbox" name="evidence" value="{{ s.i }}" {% if s.selected %}checked{% endif %} {% if closed %}disabled{% endif %}>{{ s.text }}</label> {% endfor %}</p>
+    {% endfor %}
+  </article>
+  <aside class="card question">
+    <p class="small muted">Question {{ qi|add:1 }} of {{ p.questions|length }} · {{ skill_label }}</p>
+    <h2 class="prompt">{{ q.prompt }}</h2>
+    <fieldset class="choices" {% if closed %}disabled{% endif %}>{% for o in q.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>
+    {% if q.need_evidence %}<p class="small">👉 Then tap the sentence in the passage that <strong>proves</strong> your answer.</p>{% endif %}
+    {% if result %}<div class="feedback fb-{{ result.status }}" role="status"><p>{{ result.message }}</p></div>{% endif %}
+    {% if not closed %}<button class="btn primary" type="submit">Check</button>
+    {% elif next_q is not None %}<a class="btn primary" href="?q={{ next_q }}">Next question →</a>
+    {% else %}<a class="btn primary" href="{% url 'reading_home' %}">Finished! Back to passages</a>{% endif %}
+  </aside>
+</form>
+<p class="small muted">Original passage ({{ status }}).</p>
+{% endblock %}

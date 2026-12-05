@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete profile{% endblock %}
+{% block content %}
+<section class="card narrow danger">
+<h1>Delete {{ learner.display_name }}?</h1>
+<p>This permanently deletes the profile and <strong>all</strong> of its learning records: attempts, reviews, writing, games and points. Export first if you want a copy.</p>
+<form method="post">{% csrf_token %}
+  {{ form.password.label_tag }} {{ form.password }}
+  {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <label>Type the profile name <strong>{{ learner.display_name }}</strong> to confirm <input name="confirm_name" autocomplete="off" required></label>
+  <button class="btn danger" type="submit">Delete permanently</button> <a class="btn ghost" href="{% url 'dashboard' learner.id %}">Cancel</a>
+</form>
+</section>
+{% endblock %}

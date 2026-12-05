@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Parent sign-in</h1>
+  <p class="muted">Children start learning from a parent's account on this device.</p>
+  <form method="post">{% csrf_token %}
+    {% if form.errors %}<p class="err">Your username and password didn't match.</p>{% endif %}
+    <label>Username {{ form.username }}</label>
+    <label>Password {{ form.password }}</label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</section>
+{% endblock %}

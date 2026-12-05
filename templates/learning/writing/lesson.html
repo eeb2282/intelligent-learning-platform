@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'writing_home' %}">← Writing</a>{% if mode == "independent" %} · <span class="mode mode-independent">On my own</span>{% endif %}</p>
+<h1>{{ lesson.title }}</h1>
+<p class="goal">🎯 {{ lesson.goal }}</p>
+{% if mode == "practice" %}
+<section class="card model">
+  <div class="before-after"><div><span class="small muted">Before</span><p class="ba before">{{ lesson.before }}</p></div><div><span class="small muted">After</span><p class="ba after">{{ lesson.after }}</p></div></div>
+  <p class="why">{{ lesson.why }}</p>
+</section>
+{% endif %}
+<section class="card">
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="prompt" value="{{ prompt }}">
+    <label class="prompt" for="text">{{ prompt }}</label>
+    <textarea id="text" name="text" rows="{% if lesson.id == 'W10' or lesson.id == 'W9' %}8{% else %}3{% endif %}" maxlength="1500" required spellcheck="false"></textarea>
+    <button class="btn primary" type="submit">Get feedback</button>
+  </form>
+  {% if mode == "independent" %}<p class="small muted">No hints and no model in this one. Show what you can do!</p>{% endif %}
+</section>
+{% endblock %}

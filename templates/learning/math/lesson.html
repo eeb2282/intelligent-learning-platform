@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}{{ skill.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'math_home' %}">← Maths</a></p>
+<h1>{{ skill.title }}</h1>
+<p class="state {{ proj|state_class }}">{{ proj|kid_label }}</p>
+{% if prereqs %}<p class="small muted">Builds on: {% for p in prereqs %}<a href="{% url 'math_lesson' p.code %}">{{ p.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<section class="card teach">
+  <h2>Learn it</h2>
+  <ul>{% for t in skill.teach %}<li>{{ t }}</li>{% endfor %}</ul>
+</section>
+<section class="card example">
+  <h2>Worked example</h2>
+  <p class="prompt">{{ example.prompt }}</p>
+  {% if example_svg %}<div class="visual">{{ example_svg }}</div>{% endif %}
+  <ol class="steps">{% for s in example.solution %}<li>{{ s }}</li>{% endfor %}</ol>
+  <p><strong>Answer: {{ example_answer }}</strong></p>
+</section>
+<div class="actions">
+  <a class="btn primary big" href="{% url 'math_activity' skill.code 'practice' %}">Practise (hints available)</a>
+  <a class="btn big" href="{% url 'math_activity' skill.code 'independent' %}">Check myself (no hints)</a>
+  {% if can_transfer %}<a class="btn big" href="{% url 'math_activity' skill.code 'transfer' %}">Story problem</a>{% endif %}
+</div>
+<p class="small muted">Source: {{ skill.source }}</p>
+{% endblock %}

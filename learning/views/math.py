@@ -1,0 +1,148 @@
+"""Mathematics Academy views.
+
+Cycle per skill (Charter §7/§10): teaching points + worked example -> guided
+practice with progressive hints (assisted) -> independent check (no hints, one
+try, fresh item family) -> targeted remediation on errors -> story/transfer item
+once independent. Reviews of independent skills are scheduled automatically.
+"""
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.safestring import mark_safe
+
+from accounts.access import learner_required, learning_session_id
+from domain import math as dmath
+from domain.math import visuals
+from domain.math.skills import CONTENT_VERSION
+
+from .. import services
+
+MODES = {"practice": "Practice", "independent": "Check myself", "transfer": "Story problem", "review": "Review", "delayed": "Memory check"}
+PRACTICE_TRIES = 2
+
+
+def _skill(code):
+    s = dmath.SKILLS.get(code)
+    if not s:
+        raise Http404
+    return s
+
+
+def _status_for(learner):
+    return services.projections(learner, "math", list(dmath.SKILLS))
+
+
+def _ready(skill, proj):
+    return all(proj[p].state in ("independent", "retained", "transferable") for p in skill.prereqs)
+
+
+@learner_required
+def home(request):
+    learner = request.learner
+    proj = _status_for(learner)
+    bands = []
+    for band in dmath.BANDS:
+        skills = [(s, proj[s.code], _ready(s, proj)) for s in dmath.SKILLS.values() if s.band == band]
+        bands.append((band, skills))
+    nxt = recommend(learner, proj)
+    return render(request, "learning/math/home.html", {"bands": bands, "recommended": nxt, "start_band": learner.math_band})
+
+
+def recommend(learner, proj=None):
+    """Next skill: first not-yet-independent skill whose prerequisites are met, starting at the learner's band."""
+    proj = proj or _status_for(learner)
+    order = list(dmath.BANDS)
+    start = order.index(learner.math_band) if learner.math_band in order else 0
+    for band in order[start:] + order[:start]:
+        for s in dmath.SKILLS.values():
+            if s.band == band and proj[s.code].state not in ("independent", "retained", "transferable") and _ready(s, proj):
+                return s
+    return None
+
+
+@learner_required
+def lesson(request, code):
+    skill = _skill(code)
+    ex = dmath.worked_example(code)
+    proj = services.projection(request.learner, "math", code)
+    prereqs = [dmath.SKILLS[p] for p in skill.prereqs]
+    return render(request, "learning/math/lesson.html", {
+        "skill": skill, "example": ex, "example_svg": mark_safe(visuals.render(ex.visual)),
+        "example_answer": dmath.answer_text(ex), "proj": proj, "prereqs": prereqs,
+        "can_transfer": proj.state in ("independent", "retained", "transferable")})
+
+
+def _new_item(learner, code, mode):
+    seen = services.exposed_families(learner, "math", code)
+    start = {"practice": 0, "lesson": 0, "review": 3000, "delayed": 4000, "independent": 1000, "transfer": 2000, "placement": 5000}[mode]
+    return dmath.fresh_item(code, mode, seen, start_seed=start)
+
+
+def _response_from_post(post):
+    resp = {"answer": post.get("answer", "")[:32], "choice": post.get("choice", "")[:16], "tick": post.get("tick", "")[:4]}
+    path = post.get("path", "").strip()
+    if path:
+        parts = [p.strip() for p in path.replace(" ", ",").split(",") if p.strip()]
+        resp["path"] = parts[:21]
+    return resp
+
+
+@learner_required
+def activity(request, code, mode):
+    if mode not in MODES:
+        raise Http404
+    skill = _skill(code)
+    learner = request.learner
+    session = learning_session_id(request)
+    act = services.open_activity(learner, "math", code, mode)
+    feedback = None
+    hint_texts = []
+    if request.method == "POST":
+        act = services.get_activity(learner, request.POST.get("activity", ""))
+        if act is None or act.skill != code or act.mode != mode:
+            return redirect("math_activity", code=code, mode=mode)
+        it = dmath.item(act.item_ref)
+        action = request.POST.get("action", "submit")
+        if action == "next":
+            services.close(act)
+            return redirect("math_activity", code=code, mode=mode)
+        if act.closed_at is None and action == "hint" and mode == "practice":
+            if act.hints_used < len(it.hints):
+                services.use_hint(act)
+        elif act.closed_at is None and action == "solution" and mode == "practice" and act.tries > 0:
+            services.show_solution(act)
+        elif act.closed_at is None and action == "submit":
+            result = dmath.check(it, _response_from_post(request.POST))
+            if result.status == "invalid":
+                feedback = {"status": "invalid", "message": result.message}
+            else:
+                last = mode != "practice" or result.correct or act.tries + 1 >= PRACTICE_TRIES
+                services.record_attempt(act, _response_from_post(request.POST), result.status, result.correct,
+                                        result.code or "", key=f"{act.id}:{request.POST.get('try', act.tries)}", close=last)
+                if result.correct and mode in ("independent", "transfer"):
+                    services.ensure_card(learner, "math", f"math:{code}")
+                feedback = {"status": result.status, "message": result.message, "code": result.code,
+                            "remediation": dmath.SKILLS.get(result.remediation) if result.remediation and result.remediation != code else None}
+        act.refresh_from_db()
+        if feedback is None and act.closed_at and act.attempts.exists():
+            last_attempt = act.attempts.order_by("-created_at").first()
+            r = dmath.check(it, last_attempt.response)
+            feedback = {"status": last_attempt.status, "message": r.message, "code": r.code,
+                        "remediation": dmath.SKILLS.get(r.remediation) if r.remediation and r.remediation != code else None}
+    if act is None:
+        it = _new_item(learner, code, mode)
+        if it is None:
+            return render(request, "learning/math/exhausted.html", {"skill": skill})
+        act = services.start_activity(learner, "math", code, mode, it.id, it.family, session, CONTENT_VERSION)
+    it = dmath.item(act.item_ref)
+    hint_texts = list(it.hints[:act.hints_used]) if mode == "practice" else []
+    closed = act.closed_at is not None
+    proj = services.projection(learner, "math", code)
+    return render(request, "learning/math/activity.html", {
+        "skill": skill, "mode": mode, "mode_label": MODES[mode], "act": act, "item": it,
+        "svg": mark_safe(visuals.render(it.visual, interactive=it.kind.startswith("numberline") and not closed)),
+        "feedback": feedback, "hints": hint_texts, "more_hints": mode == "practice" and act.hints_used < len(it.hints) and not closed,
+        "closed": closed, "show_solution": closed and (mode != "practice" or act.solution_shown or act.tries > 0),
+        "answer_text": dmath.answer_text(it) if closed else None, "proj": proj,
+        "can_show_solution": mode == "practice" and act.tries > 0 and not closed,
+        "lesson_url": reverse("math_lesson", args=[code])})

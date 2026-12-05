@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>{{ title }}</h1>
+<p class="muted small">Collect as little as possible: a nickname, age and starting estimates. Estimates are provisional and are refined by placement and lessons.</p>
+<form method="post" class="form">{% csrf_token %}
+  {% for field in form %}
+    <div class="field">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+      {% for e in field.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    </div>
+  {% endfor %}
+  <button class="btn primary" type="submit">Save</button>
+  <a class="btn ghost" href="{% url 'family' %}">Cancel</a>
+</form>
+{% if learner %}<p class="danger-zone"><a href="{% url 'export' learner.id %}">Export data</a> · <a href="{% url 'delete' learner.id %}">Delete profile and data</a></p>{% endif %}
+</section>
+{% endblock %}

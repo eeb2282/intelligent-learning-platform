@@ -1,0 +1,8 @@
+<nav class="ar-tabs" aria-label="{{ UI.academy }}">
+  <a href="{% url 'arabic_home' %}">{{ UI.texts }}</a>
+  <a href="{% url 'arabic_vocab' %}">{{ UI.vocab }}</a>
+  <a href="{% url 'arabic_grammar' %}">{{ UI.grammar }}</a>
+  <a href="{% url 'arabic_order' %}">تَرْتِيبُ الْجُمَلِ</a>
+  <a href="{% url 'arabic_write' %}">{{ UI.writing }}</a>
+  <button type="button" class="btn ghost small" data-toggle-harakat aria-pressed="true">{{ UI.show_harakat }}</button>
+</nav>

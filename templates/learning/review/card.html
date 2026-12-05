@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<section class="card narrow" {% if info.type == "arabic_vocab" %}dir="rtl" lang="ar"{% endif %}>
+  <p class="small muted" dir="ltr">Review · {{ remaining }} left · try to remember before you look!</p>
+  <p class="definition">{{ info.definition }}</p>
+  {% if info.blank %}<p class="example">{{ info.blank }}</p>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="card" value="{{ card.pk }}">
+    <label>{% if info.type == "arabic_vocab" %}اُكْتُبِ الْكَلِمَةَ{% else %}Type the word{% endif %} <input name="answer" autocomplete="off" required autofocus {% if info.type == "arabic_vocab" %}lang="ar" dir="rtl"{% endif %}></label>
+    <button class="btn primary" type="submit">{% if info.type == "arabic_vocab" %}تَحَقَّقْ{% else %}Check{% endif %}</button>
+  </form>
+</section>
+{% endblock %}

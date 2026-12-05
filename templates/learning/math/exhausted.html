@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}<section class="card narrow"><h1>You've seen every question we have for {{ skill.title }} in this mode.</h1>
+<p>We won't repeat questions in a check, because a repeated question can't show what you can do on new ones. Try another skill or come back after more questions are added.</p>
+<a class="btn" href="{% url 'math_home' %}">Back to maths</a></section>{% endblock %}

@@ -1,0 +1,8 @@
+# Replit adapter only; the app itself is portable (see README).
+run = "bash scripts/run.sh"
+modules = ["python-3.12", "nodejs-20"]
+
+[env]
+APP_ENV = "development"
+SYNTHETIC_ONLY = "true"
+EXTERNAL_AI_ENABLED = "false"

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Confirm{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>{{ action }}</h1>
+<p>For {{ learner.display_name }}. Please confirm your parent password.</p>
+<form method="post">{% csrf_token %}{{ form.password.label_tag }} {{ form.password }}
+{% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+<button class="btn primary" type="submit">Continue</button> <a class="btn ghost" href="{% url 'dashboard' learner.id %}">Cancel</a></form>
+</section>
+{% endblock %}

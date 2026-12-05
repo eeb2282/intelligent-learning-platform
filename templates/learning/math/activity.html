@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load ilp static %}
+{% block title %}{{ skill.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ lesson_url }}">← {{ skill.title }}</a> · <span class="mode mode-{{ mode }}">{{ mode_label }}</span></p>
+{% if mode == "independent" %}<p class="small muted">On your own: no hints this time. You get one try, then we'll look at it together.</p>{% endif %}
+<section class="card question">
+  <h1 class="prompt">{{ item.prompt }}</h1>
+  <form method="post" id="mathform">{% csrf_token %}
+    <input type="hidden" name="activity" value="{{ act.id }}">
+    <input type="hidden" name="try" value="{{ act.tries }}">
+    {% include "learning/_math_input.html" %}
+    {% if not closed %}
+      <div class="actions">
+        <button class="btn primary" type="submit" name="action" value="submit">Check</button>
+        {% if more_hints %}<button class="btn" type="submit" name="action" value="hint" formnovalidate>Hint {{ act.hints_used|add:1 }}</button>{% endif %}
+        {% if can_show_solution %}<button class="btn ghost" type="submit" name="action" value="solution" formnovalidate>Show me how</button>{% endif %}
+      </div>
+    {% endif %}
+  </form>
+  {% if hints %}<ol class="hints">{% for h in hints %}<li>💡 {{ h }}</li>{% endfor %}</ol>{% endif %}
+  {% if feedback %}
+    <div class="feedback fb-{{ feedback.status }}" role="status">
+      <p>{% if feedback.status == "correct" %}✅ {% elif feedback.status == "invalid" %}✋ {% else %}🔎 {% endif %}{{ feedback.message }}</p>
+      {% if feedback.remediation and feedback.status != "correct" %}<p class="small">This might help: <a href="{% url 'math_lesson' feedback.remediation.code %}">{{ feedback.remediation.title }}</a></p>{% endif %}
+      {% if not closed and feedback.status != "invalid" %}<p class="small">Try again{% if mode == "practice" %}, or use a hint{% endif %}.</p>{% endif %}
+    </div>
+  {% endif %}
+  {% if closed %}
+    {% if show_solution %}
+      <div class="solution"><h2>How it works</h2><ol class="steps">{% for s in item.solution %}<li>{{ s }}</li>{% endfor %}</ol><p><strong>Answer: {{ answer_text }}</strong></p></div>
+    {% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="activity" value="{{ act.id }}"><button class="btn primary" name="action" value="next" type="submit">Next question →</button></form>
+  {% endif %}
+</section>
+<p class="small muted">Skill status: <span class="state {{ proj|state_class }}">{{ proj|kid_label }}</span>{% if proj.clean_correct and proj.state != "independent" and proj.state != "retained" and proj.state != "transferable" %} · {{ proj.clean_correct }} of 3 independent checks done{% endif %}</p>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/numberline.js' %}"></script>{% endblock %}

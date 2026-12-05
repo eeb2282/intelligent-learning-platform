@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <p class="small muted">{% if mode == "delayed" %}Memory check{% else %}Review{% endif %} · {{ skill.title }} · no hints, just remember!</p>
+  <h1 class="prompt">{{ item.prompt }}</h1>
+  <form method="post">{% csrf_token %}<input type="hidden" name="activity" value="{{ act.id }}">
+    {% include "learning/_math_input.html" with closed=False %}
+    <button class="btn primary" type="submit">Check</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/numberline.js' %}"></script>{% endblock %}

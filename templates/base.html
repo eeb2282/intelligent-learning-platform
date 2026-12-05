@@ -1,0 +1,39 @@
+{% load static %}<!doctype html>
+<html lang="{% block lang %}en{% endblock %}" dir="{% block dir %}ltr{% endblock %}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Learning{% endblock %} · ILP</title>
+<link rel="stylesheet" href="{% static 'css/app.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  {% if active_learner %}
+    <a class="brand" href="{% url 'home' %}"><span class="avatar">{{ active_learner.avatar }}</span> {{ active_learner.display_name }}</a>
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'home' %}">Home</a>
+      <a href="{% url 'review' %}">Review</a>
+      <a href="{% url 'progress' %}">My progress</a>
+      <a class="nav-parent" href="{% url 'unlock' %}">Parent 🔒</a>
+    </nav>
+  {% elif user.is_authenticated %}
+    <a class="brand" href="{% url 'family' %}">🏠 Family Learning</a>
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'family' %}">Profiles</a>
+      <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linklike" type="submit">Sign out</button></form>
+    </nav>
+  {% else %}
+    <span class="brand">🏠 Family Learning</span>
+  {% endif %}
+</header>
+{% if SYNTHETIC_ONLY %}<div class="demo-banner" role="note">Demo mode: synthetic profiles only. Content is original and still awaiting expert review.</div>{% endif %}
+<main id="main" class="wrap">
+  {% if messages %}<ul class="messages">{% for m in messages %}<li class="msg-{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">No microphone, no tracking, no external AI.</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

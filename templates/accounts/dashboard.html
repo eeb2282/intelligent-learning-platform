@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}{{ learner.display_name }} · Dashboard{% endblock %}
+{% block content %}
+<div class="dash-head">
+  <div class="big-avatar">{{ learner.avatar }}</div>
+  <div>
+    <h1>{{ learner.display_name }}</h1>
+    <p class="muted">Age {{ learner.age }}{% if learner.school_grade %} · School grade: {{ learner.school_grade }}{% endif %}{% if learner.is_synthetic %} · <span class="tag">synthetic profile</span>{% endif %}</p>
+  </div>
+  <div class="dash-actions">
+    <form method="post" action="{% url 'start_learning' learner.id %}">{% csrf_token %}<button class="btn primary" type="submit">Start learning</button></form>
+    <a class="btn" href="{% url 'learner_edit' learner.id %}">Goals &amp; settings</a>
+    <a class="btn ghost" href="{% url 'export' learner.id %}">Export</a>
+  </div>
+</div>
+
+<section class="card">
+  <h2>How to read this page</h2>
+  <ul class="small">
+    <li><strong>Independent</strong> results come from checks with no hints, on questions the child had not seen. <strong>Assisted</strong> means a hint, explanation or worked solution was used. Assisted work never counts towards independent mastery.</li>
+    <li>Skill states follow a provisional rule ({{ reports.0.rows.0.p.rule }}): 3 independent correct answers on fresh questions across at least 2 sessions. "Retained" needs a correct delayed check at least 7 days later. These thresholds are documented defaults, not validated standards.</li>
+    <li>"Not assessed" means there is no evidence yet. No grade-level equivalents or percentiles are shown, because none have been validated.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Starting points (placement)</h2>
+  <table class="tbl"><thead><tr><th>Subject</th><th>Status</th><th>Starting level</th><th>Coverage</th></tr></thead><tbody>
+  {% for r in reports %}{% with pl=placements|get:r.key %}
+    <tr><td>{{ r.a.title }}</td>
+      <td>{% if pl %}{{ pl.get_status_display|default:pl.status }}{% if pl.status == "provisional" %} <span class="tag">provisional</span>{% endif %}{% else %}Not assessed{% endif %}</td>
+      <td>{% if pl and pl.level %}{{ pl.level }}{% else %}parent estimate{% endif %}</td>
+      <td class="small">{% if pl %}{{ pl.coverage }}{% else %}-{% endif %}</td></tr>
+  {% endwith %}{% endfor %}
+  </tbody></table>
+</section>
+
+{% for r in reports %}
+<section class="card">
+  <h2>{{ r.a.icon }} {{ r.a.title }}</h2>
+  <p class="small muted">Coverage: {{ r.introduced }} of {{ r.total }} skills introduced, {{ r.independent }} independently demonstrated · content version {{ r.a.version }} (original, unreviewed)</p>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Skill</th><th>State</th><th>Independent (correct / total)</th><th>Assisted attempts</th><th>Practice attempts</th></tr></thead><tbody>
+  {% for row in r.rows %}
+    <tr class="{% if row.p.state == 'not_introduced' %}dim{% endif %}"><td {% if r.a.rtl %}dir="rtl" lang="ar"{% endif %}>{{ row.title }}</td>
+      <td><span class="state {{ row.p|state_class }}">{% if row.p.state == "not_introduced" %}Not assessed{% else %}{{ row.p.label }}{% endif %}</span></td>
+      <td>{% if row.c.independent_total %}{{ row.c.independent_correct }} / {{ row.c.independent_total }}{% else %}-{% endif %}</td>
+      <td>{{ row.c.assisted_total|default:"-" }}</td><td>{{ row.c.practice_total|default:"-" }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Retention (shared review)</h2>
+  {% if review.total %}
+  <p>{{ review.total }} items scheduled · {{ review.due }} due now · {{ review.secure }} recalled correctly at intervals of a week or more · {{ review.lapses }} forgotten-and-relearned events.</p>
+  {% else %}<p>Not assessed yet: review items are created after independent successes and vocabulary practice.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Recurring mistakes (last 30 days)</h2>
+  {% if misconceptions %}<ul>{% for subject, code, n, text in misconceptions %}<li><strong>{{ subjects|label_of:subject }}</strong> · {{ n }}×: {{ text }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">None recorded.</p>{% endif %}
+  <p class="small muted">These describe answer patterns the system observed. They are not diagnoses.</p>
+</section>
+
+<section class="card">
+  <h2>Writing history (originals and revisions)</h2>
+  {% for s in writing %}
+    <details class="writing-item"><summary>{{ s.created_at|date:"j M" }} · Lesson {{ s.lesson_id }} · {{ s.mode }}{% if s.hints_used %} · {{ s.hints_used }} hint{{ s.hints_used|pluralize }}{% endif %}{% if s.model_revealed %} · model viewed{% endif %}</summary>
+      <p class="small muted">Prompt: {{ s.prompt }} · Rubric {{ s.rubric_version }} (automated checks, unreviewed; not a grade)</p>
+      {% for rev in s.revisions.all %}
+        <div class="rev"><strong>{% if rev.number == 1 %}Original{% else %}Revision {{ rev.number|add:"-1" }}{% endif %}:</strong> <q>{{ rev.text }}</q>
+          <ul class="dims">{% for k, v in rev.feedback.dimensions.items %}<li class="dim-{{ v.status }}">{{ k }}: {{ v.status }}{% if v.evidence %} ({{ v.evidence|join:", " }}){% endif %}</li>{% endfor %}</ul>
+        </div>
+      {% endfor %}
+    </details>
+  {% empty %}<p class="muted">No writing yet.</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Chess games</h2>
+  {% if games %}<table class="tbl"><thead><tr><th>Date</th><th>Opponent</th><th>Mode</th><th>Result</th><th>Moves</th></tr></thead><tbody>
+  {% for g in games %}<tr><td>{{ g.created_at|date:"j M" }}</td><td>{{ g.bot }}</td><td>{{ g.mode }}{% if g.coached %} (coached){% endif %}</td><td>{{ g.result }} {{ g.reason }}</td><td>{{ g.moves|length }}</td></tr>{% endfor %}
+  </tbody></table><p class="small muted">Bot levels are internal difficulty settings, not Elo ratings.</p>{% else %}<p class="muted">No games yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Recent attempts (raw evidence)</h2>
+  <div class="tbl-wrap"><table class="tbl small"><thead><tr><th>When</th><th>Subject</th><th>Skill</th><th>Mode</th><th>Result</th><th>Assisted</th></tr></thead><tbody>
+  {% for a in recent %}<tr><td>{{ a.created_at|date:"j M H:i" }}</td><td>{{ a.subject }}</td><td>{{ a.skill }}</td><td>{{ a.mode }}</td><td>{{ a.status }}</td><td>{{ a.assisted|yesno:"yes,no" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">No attempts yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Engagement (kept separate from academic progress)</h2>
+  <p>{{ xp }} activity points. Points reward effort and never affect skill states.</p>
+</section>
+<p class="danger-zone"><a href="{% url 'delete' learner.id %}">Delete this profile and all its data</a></p>
+{% endblock %}

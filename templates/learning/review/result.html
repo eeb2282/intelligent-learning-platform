@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<section class="card narrow">
+  {% if ok %}<h1>✅ Remembered!</h1><p>This will come back after a longer break.</p>
+  {% else %}<h1>🔁 Not quite: it'll come back tomorrow</h1>{% endif %}
+  {% if math %}<p>{{ message }}</p>{% if not ok %}<ol class="steps">{% for s in solution %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}<p>Answer: <strong>{{ answer }}</strong></p>
+  {% else %}<p {% if info.type == "arabic_vocab" %}dir="rtl" lang="ar"{% endif %}><strong>{{ info.word }}</strong>: {{ info.definition }}</p>{% if info.example %}<p dir="rtl" lang="ar">{{ info.example }}</p>{% endif %}{% endif %}
+  {% if remaining %}<a class="btn primary" href="{% url 'review' %}">Next ({{ remaining }} left)</a>{% else %}<a class="btn primary" href="{% url 'home' %}">Done for today</a>{% endif %}
+</section>
+{% endblock %}

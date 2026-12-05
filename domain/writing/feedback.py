@@ -1,0 +1,91 @@
+"""Compose focused, actionable feedback from analyzer observations.
+
+* At most two strengths ("what works"), taken from the lesson focus first.
+* Exactly one next step, from the lesson focus only (the charter asks us not to
+  overwhelm the child with unrelated corrections).
+* ``unsure`` checks are reported honestly and never counted as met.
+* No numeric grade; the stored rubric is per-dimension status + evidence.
+"""
+from dataclasses import dataclass, field
+
+from . import analyzer
+from .lessons import CONVENTIONS, RUBRIC_VERSION
+
+MAX_CHARS = 1500
+
+
+@dataclass
+class Feedback:
+    works: list = field(default_factory=list)
+    next_step: str | None = None
+    goal: str | None = None
+    unsure: list = field(default_factory=list)
+    dimensions: dict = field(default_factory=dict)
+    focus_met: bool = False
+    rubric: str = RUBRIC_VERSION
+
+
+PRAISE = {
+    "capital_start": "Your sentence starts with a capital letter.",
+    "end_punctuation": "You ended with the right punctuation mark.",
+    "complete_sentence": "It's a complete sentence: it says who and what happens ({ev}).",
+    "sentence_boundaries": "Your sentence boundaries are clear.",
+    "detail_where_when": "You added where/when detail ({ev}), so we can picture it.",
+    "precise_verbs": "Strong verb choice: '{ev}' shows exactly what happens.",
+    "sensory_detail": "Nice sensory detail: '{ev}' helps us imagine the scene.",
+    "simile": "Your simile '{ev}' creates a clear picture.",
+    "combined_sentence": "You joined the ideas with '{ev}', which shows how they connect.",
+    "show_not_tell": "You showed the feeling through action ({ev}) instead of naming it.",
+    "varied_openings": "Each sentence starts differently ({ev}), which gives your writing rhythm.",
+    "transitions": "Your transitions ({ev}) guide the reader.",
+    "paragraph_shape": "Your paragraph has a good shape ({ev}).",
+}
+GOALS = {
+    "capital_start": "Goal: capital letter at the start (and for 'I').",
+    "end_punctuation": "Goal: finish with . ! or ?",
+    "complete_sentence": "Goal: one sentence with who + action word.",
+    "sentence_boundaries": "Goal: split the long sentence into two clear ones.",
+    "detail_where_when": "Goal: add one 'where' or 'when' phrase.",
+    "precise_verbs": "Goal: swap one general verb for a precise one.",
+    "sensory_detail": "Goal: add one sound, smell, touch or taste detail.",
+    "simile": "Goal: add a comparison with 'like' or 'as ... as'.",
+    "combined_sentence": "Goal: one sentence, one joining word.",
+    "show_not_tell": "Goal: remove the feeling word and add an action that shows it.",
+    "varied_openings": "Goal: change the first word of one repeated opening.",
+    "transitions": "Goal: link two ideas with a transition word.",
+    "paragraph_shape": "Goal: topic sentence, 2-3 details, closing sentence.",
+}
+
+
+def analyse(lesson, text):
+    text = (text or "")[:MAX_CHARS]
+    checks = list(lesson["focus"]) + [c for c in CONVENTIONS if c not in lesson["focus"]]
+    obs = {}
+    for c in checks:
+        kw = {}
+        if c == "detail_where_when" and lesson.get("base"):
+            kw["base"] = lesson["base"]
+        if c == "show_not_tell":
+            kw["banned"] = lesson.get("banned", ())
+        obs[c] = analyzer.run(c, text, **kw)
+    fb = Feedback()
+    fb.dimensions = {c: {"status": o.status, "evidence": o.evidence} for c, o in obs.items()}
+    ordered = list(lesson["focus"]) + [c for c in checks if c not in lesson["focus"]]
+    for c in ordered:
+        o = obs[c]
+        if o.status == "met" and len(fb.works) < 2:
+            ev = ", ".join(o.evidence[:2]) if o.evidence else ""
+            fb.works.append(PRAISE[c].format(ev=ev).replace(" ()", "").replace("''", ""))
+        elif o.status == "unsure":
+            fb.unsure.append(f"{analyzer.LABELS[c]}: {o.note} Ask a grown-up to read this part with you if you're not sure.")
+    for c in lesson["focus"]:
+        if obs[c].status == "not_yet":
+            fb.next_step = obs[c].note
+            fb.goal = GOALS[c]
+            break
+    fb.focus_met = all(obs[c].status == "met" for c in lesson["focus"])
+    if fb.focus_met and not fb.next_step:
+        fb.next_step = "You met today's goal. If you want a challenge, make one more word even more precise."
+    if not fb.works:
+        fb.works.append("You've made a start, and every writer starts with a draft.")
+    return fb

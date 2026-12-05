@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Done{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>Thanks! ✅</h1>
+<p>{{ a.title }}: starting point set{% if p.level %} ({{ p.level }}){% endif %}. It's <strong>provisional</strong> and will keep adjusting as you learn.</p>
+<p class="small muted">{{ p.coverage }}</p>
+<a class="btn primary" href="{% url a.url %}">Go to {{ a.title }}</a> <a class="btn ghost" href="{% url 'home' %}">Home</a>
+</section>
+{% endblock %}

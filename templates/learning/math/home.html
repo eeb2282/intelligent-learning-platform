@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}Mathematics{% endblock %}
+{% block content %}
+<h1>🔢 Mathematics Academy</h1>
+{% if recommended %}<p class="card highlight">Suggested next: <a class="btn primary" href="{% url 'math_lesson' recommended.code %}">{{ recommended.title }}</a></p>{% endif %}
+{% for band, skills in bands %}
+<section class="card">
+  <h2>{% if band == "early" %}Number foundations{% elif band == "core" %}Core skills{% else %}Advanced reasoning{% endif %}{% if band == start_band %} <span class="tag">your starting band</span>{% endif %}</h2>
+  <ul class="skill-map">
+  {% for s, p, ready in skills %}
+    <li class="{{ p|state_class }}"><a href="{% url 'math_lesson' s.code %}">{{ s.title }}</a>
+      <span class="state {{ p|state_class }}">{{ p|kid_label }}</span>{% if not ready %} <span class="small muted">· needs earlier skills first</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

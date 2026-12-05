@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Quick start check{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <p class="small muted">{{ a.title }} · quick start check · question {{ n }} of up to {{ max }}</p>
+  <h1 class="prompt">{{ item.prompt }}</h1>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="activity" value="{{ act.id }}">
+    {% include "learning/_math_input.html" with closed=False %}
+    <button class="btn primary" type="submit">Next</button>
+  </form>
+  <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="defer"><button class="linklike small" type="submit">Skip for now. I'll start with lessons.</button></form>
+  <p class="small muted">No hints here; this just helps choose a good starting point. The result is provisional.</p>
+</section>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/numberline.js' %}"></script>{% endblock %}

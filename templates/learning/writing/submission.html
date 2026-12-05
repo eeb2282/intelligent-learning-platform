@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'writing_lesson' lesson.id %}">← {{ lesson.title }}</a></p>
+<p class="goal">🎯 {{ lesson.goal }}</p>
+<section class="card">
+  <p class="small muted">{{ sub.prompt }}</p>
+  {% for r in revisions %}<p class="draft{% if forloop.last %} latest{% endif %}"><span class="small muted">{% if r.number == 1 %}First draft{% else %}Revision {{ r.number|add:"-1" }}{% endif %}:</span> {{ r.text }}</p>{% endfor %}
+</section>
+<section class="card feedback-card" role="status">
+  <h2>What works</h2><ul>{% for w in fb.works %}<li>✅ {{ w }}</li>{% endfor %}</ul>
+  {% if fb.focus_met %}<p class="win">🎉 You met today's goal!</p>{% endif %}
+  {% if fb.next_step %}<h2>One next step</h2><p>➡️ {{ fb.next_step }}</p>{% endif %}
+  {% if fb.goal and not fb.focus_met %}<p class="goal-chip">{{ fb.goal }}</p>{% endif %}
+  {% for u in fb.unsure %}<p class="small muted">🤔 {{ u }}</p>{% endfor %}
+</section>
+{% if hints %}<ol class="hints">{% for h in hints %}<li>💡 {{ h }}</li>{% endfor %}</ol>{% endif %}
+{% if can_revise %}
+<section class="card">
+  <form method="post">{% csrf_token %}
+    <label for="rev">Revise your writing</label>
+    <textarea id="rev" name="text" rows="4" maxlength="1500" required>{{ latest.text }}</textarea>
+    <div class="actions">
+      <button class="btn primary" name="action" value="revise" type="submit">Check my revision</button>
+      {% if more_hints %}<button class="btn" name="action" value="hint" type="submit" formnovalidate>Hint</button>{% endif %}
+      {% if can_model %}<button class="btn ghost" name="action" value="model" type="submit" formnovalidate>Show an example</button>{% endif %}
+    </div>
+  </form>
+  {% if not can_model %}<p class="small muted">Revise at least once before seeing an example.</p>{% endif %}
+</section>
+{% endif %}
+{% if sub.model_revealed %}<section class="card model"><h2>One example (yours can be different!)</h2><p class="ba after">{{ lesson.model }}</p></section>{% endif %}
+{% if sub.mode == "independent" %}<p><a class="btn" href="{% url 'writing_home' %}">Back to writing</a></p>{% endif %}
+{% endblock %}

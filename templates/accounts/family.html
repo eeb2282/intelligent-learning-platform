@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Family{% endblock %}
+{% block content %}
+<h1>{{ household.name }}</h1>
+<p class="muted">Choose who is learning. Each child's records are kept separately.</p>
+<div class="grid3">
+{% for r in rows %}
+  <article class="card profile">
+    <div class="big-avatar">{{ r.l.avatar }}</div>
+    <h2>{{ r.l.display_name }}</h2>
+    <p class="muted">Age {{ r.l.age }}{% if r.l.school_grade %} · {{ r.l.school_grade }}{% endif %}{% if r.l.is_synthetic %} · <span class="tag">synthetic</span>{% endif %}</p>
+    <p class="small">{% if r.due %}{{ r.due }} review item{{ r.due|pluralize }} due{% else %}No reviews due{% endif %} · Last activity: {% if r.last %}{{ r.last|date:"j M, H:i" }}{% else %}none yet{% endif %}</p>
+    <form method="post" action="{% url 'start_learning' r.l.id %}">{% csrf_token %}<button class="btn primary big" type="submit">Start learning</button></form>
+    <p class="row"><a class="btn" href="{% url 'dashboard' r.l.id %}">Parent dashboard</a> <a class="btn ghost" href="{% url 'learner_edit' r.l.id %}">Edit</a></p>
+  </article>
+{% empty %}
+  <p>No profiles yet.</p>
+{% endfor %}
+</div>
+{% if can_add %}<p><a class="btn" href="{% url 'learner_new' %}">+ Add a learner profile</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Play chess{% endblock %}
+{% block content %}
+<p><a href="{% url 'chess_home' %}">← Chess</a> · <span class="mode mode-{% if mode == 'assessment' %}independent{% else %}practice{% endif %}">{% if mode == "assessment" %}Test game: coach off{% else %}Practice game{% endif %}</span></p>
+<div class="chess-layout" data-chess-play data-mode="{{ mode }}" data-coach="{{ coach|yesno:'1,0' }}" data-save-url="{% url 'chess_save_game' %}">
+  <div class="board-col">
+    <div class="setup card" data-setup>
+      <h2>Choose your opponent</h2>
+      <div class="bots" data-bots></div>
+      <label>Play as <select data-color><option value="w">White (move first)</option><option value="b">Black</option></select></label>
+      <button class="btn primary" type="button" data-start>Start game</button>
+    </div>
+    <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
+    <div class="board-controls">
+      <button class="btn small" type="button" data-flip>Flip board</button>
+      {% if mode != "assessment" %}<button class="btn small" type="button" data-undo>Take back</button>{% endif %}
+      <button class="btn small ghost" type="button" data-resign>Resign</button>
+    </div>
+    <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>
+  </div>
+  <aside class="side card">
+    <div class="opponent" data-opponent></div>
+    <h2 class="small">Game feed</h2>
+    <ol class="feed" data-feed aria-live="polite"></ol>
+    <h2 class="small">Moves</h2>
+    <ol class="movelist" data-moves></ol>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}"></script><script src="{% static 'js/chess-ui.js' %}"></script>{% endblock %}

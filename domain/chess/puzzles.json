@@ -1,0 +1,344 @@
+{
+ "version": "ILP-CHESS-content-0.1",
+ "status": "original positions; solutions computed and verified by the ILP rules engine (scripts/verify_chess_content.js)",
+ "lessons": [
+  {
+   "id": "L1",
+   "title": "The rook",
+   "text": "The rook moves in straight lines: up, down, left or right, as far as it likes, until something blocks it.",
+   "task": "Move the rook to capture the pawn.",
+   "fen": "4k3/8/8/8/p7/8/8/R3K3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "a4"
+   ],
+   "accept": [
+    "a1a4"
+   ],
+   "solution_san": [
+    "Rxa4"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L2",
+   "title": "The bishop",
+   "text": "The bishop moves diagonally and always stays on squares of one colour.",
+   "task": "Capture the pawn with the bishop.",
+   "fen": "4k3/8/8/8/8/5p2/8/3BK3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "f3"
+   ],
+   "accept": [
+    "d1f3"
+   ],
+   "solution_san": [
+    "Bxf3"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L3",
+   "title": "The knight",
+   "text": "The knight jumps in an L-shape: two squares one way, then one square to the side. It can jump over other pieces.",
+   "task": "Jump the knight to capture the pawn.",
+   "fen": "4k3/8/8/8/3p4/8/4N3/4K3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "d4"
+   ],
+   "accept": [
+    "e2d4"
+   ],
+   "solution_san": [
+    "Nxd4"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L4",
+   "title": "The queen",
+   "text": "The queen combines the rook and bishop: straight lines and diagonals.",
+   "task": "Capture the pawn with the queen.",
+   "fen": "4k3/8/8/8/p7/8/8/3QK3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "a4"
+   ],
+   "accept": [
+    "d1a4"
+   ],
+   "solution_san": [
+    "Qxa4+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L5",
+   "title": "En passant",
+   "text": "If an enemy pawn moves two squares and lands beside your pawn, you may capture it as if it had moved only one square, but only on the very next move.",
+   "task": "Black just played d7-d5. Capture it en passant.",
+   "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",
+   "goal": "reach",
+   "targets": [
+    "d6"
+   ],
+   "accept": [
+    "e5d6"
+   ],
+   "solution_san": [
+    "exd6"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L6",
+   "title": "Castling",
+   "text": "Castling moves your king two squares towards a rook, and the rook jumps to the other side. It keeps the king safe. You may not castle out of, through or into check.",
+   "task": "Castle on the king's side.",
+   "fen": "4k3/8/8/8/8/8/8/4K2R w K - 0 1",
+   "goal": "reach",
+   "targets": [
+    "g1"
+   ],
+   "piece": "k",
+   "accept": [
+    "e1g1"
+   ],
+   "solution_san": [
+    "O-O"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L7",
+   "title": "Control the centre",
+   "text": "In the opening, pawns in the centre give your pieces room and control important squares.",
+   "task": "Play a pawn move that puts a pawn in the centre (e4 or d4).",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "goal": "reach",
+   "targets": [
+    "e4",
+    "d4"
+   ],
+   "accept": [
+    "d2d4",
+    "e2e4"
+   ],
+   "solution_san": [
+    "d4",
+    "e4"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L8",
+   "title": "Checkmate",
+   "text": "Checkmate means the king is attacked and has no way to escape. That ends the game.",
+   "task": "Find the move that checkmates. The black king is trapped behind its own pawns.",
+   "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+   "goal": "mate1",
+   "accept": [
+    "a1a8"
+   ],
+   "solution_san": [
+    "Ra8#"
+   ],
+   "side": "w"
+  }
+ ],
+ "puzzles": [
+  {
+   "id": "P1",
+   "title": "Back-rank mate",
+   "motif": "back_rank",
+   "level": 1,
+   "fen": "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
+   "goal": "mate1",
+   "hint": "The king's own pawns block its escape.",
+   "explain": "The rook checks along the back rank and the pawns trap their own king.",
+   "accept": [
+    "a1a8"
+   ],
+   "solution_san": [
+    "Ra8#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P2",
+   "title": "Queen and king together",
+   "motif": "king_queen_mate",
+   "level": 1,
+   "fen": "k7/8/1K6/8/8/8/8/7Q w - - 0 1",
+   "goal": "mate1",
+   "hint": "Your king already guards the squares next to the enemy king.",
+   "explain": "The queen gives check while your king covers the escape squares.",
+   "accept": [
+    "h1b7",
+    "h1h8"
+   ],
+   "solution_san": [
+    "Qb7#",
+    "Qh8#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P3",
+   "title": "Smothered",
+   "motif": "smothered_mate",
+   "level": 2,
+   "fen": "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",
+   "goal": "mate1",
+   "hint": "Which piece can jump next to a king that has no space?",
+   "explain": "The knight checks, and the king's own pieces block every escape square.",
+   "accept": [
+    "g5f7"
+   ],
+   "solution_san": [
+    "Nf7#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P4",
+   "title": "The weak f7 square",
+   "motif": "f7_attack",
+   "level": 1,
+   "fen": "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+   "goal": "mate1",
+   "hint": "f7 is defended only by the king.",
+   "explain": "Queen takes f7, protected by the bishop, and the king cannot escape.",
+   "accept": [
+    "h5f7"
+   ],
+   "solution_san": [
+    "Qxf7#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P5",
+   "title": "Black to move",
+   "motif": "back_rank",
+   "level": 1,
+   "fen": "3r2k1/8/8/8/8/8/5PPP/6K1 b - - 0 1",
+   "goal": "mate1",
+   "hint": "White's king is stuck behind its pawns too.",
+   "explain": "The rook reaches the first rank and the white pawns trap their own king.",
+   "accept": [
+    "d8d1"
+   ],
+   "solution_san": [
+    "Rd1#"
+   ],
+   "side": "b"
+  },
+  {
+   "id": "P6",
+   "title": "Rook ladder",
+   "motif": "two_rooks",
+   "level": 1,
+   "fen": "7k/R7/8/8/8/8/8/1R4K1 w - - 0 1",
+   "goal": "mate1",
+   "hint": "One rook already guards the 7th rank.",
+   "explain": "One rook cuts off the 7th rank; the other checks on the 8th.",
+   "accept": [
+    "b1b8"
+   ],
+   "solution_san": [
+    "Rb8#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P7",
+   "title": "Promotion mate",
+   "motif": "promotion",
+   "level": 2,
+   "fen": "7k/5P2/6K1/8/8/8/8/8 w - - 0 1",
+   "goal": "mate1",
+   "hint": "A pawn that reaches the last rank becomes a new piece.",
+   "explain": "Promoting gives check on the back rank, and your king covers the other escape squares.",
+   "accept": [
+    "f7f8q",
+    "f7f8r"
+   ],
+   "solution_san": [
+    "f8=Q#",
+    "f8=R#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P8",
+   "title": "Arabian mate",
+   "motif": "arabian_mate",
+   "level": 2,
+   "fen": "7k/R7/5N2/8/8/8/8/7K w - - 0 1",
+   "goal": "mate1",
+   "hint": "The knight protects a square next to the king.",
+   "explain": "The rook checks from h7, protected by the knight, which also guards g8. This pattern is known as the Arabian mate.",
+   "accept": [
+    "a7h7"
+   ],
+   "solution_san": [
+    "Rh7#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P9",
+   "title": "Knight fork",
+   "motif": "fork",
+   "level": 2,
+   "fen": "r3k3/7p/8/1N6/8/8/4P3/4K3 w - - 0 1",
+   "goal": "win",
+   "hint": "Find a knight move that attacks two pieces at once.",
+   "explain": "The knight checks the king and attacks the rook. After the king moves, the rook is lost.",
+   "accept": [
+    "b5c7"
+   ],
+   "solution_san": [
+    "Nc7+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P10",
+   "title": "Free queen",
+   "motif": "hanging_piece",
+   "level": 1,
+   "fen": "4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1",
+   "goal": "win",
+   "hint": "Is any enemy piece unprotected?",
+   "explain": "The queen on d5 has no defenders, so the rook simply takes it.",
+   "accept": [
+    "d2d5"
+   ],
+   "solution_san": [
+    "Rxd5"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P11",
+   "title": "Skewer",
+   "motif": "skewer",
+   "level": 3,
+   "fen": "1q6/8/8/1k6/8/8/8/R5K1 w - - 0 1",
+   "goal": "win",
+   "hint": "Check the king along a line that also goes through another piece.",
+   "explain": "The rook checks along the b-file. The king must step aside, and then the rook captures the queen behind it.",
+   "accept": [
+    "a1b1"
+   ],
+   "solution_san": [
+    "Rb1+"
+   ],
+   "side": "w"
+  }
+ ]
+}

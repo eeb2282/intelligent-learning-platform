@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% load static %}
+{% block lang %}ar{% endblock %}{% block dir %}rtl{% endblock %}
+{% block bodyclass %}arabic{% if not show_harakat %} no-harakat{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'js/arabic.js' %}"></script>{% endblock %}

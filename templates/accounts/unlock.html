@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Parent area{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>🔒 Parent area</h1>
+<p class="muted">Enter the parent password to leave learning mode.</p>
+<form method="post">{% csrf_token %}
+  {{ form.password.label_tag }} {{ form.password }}
+  {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+  <button class="btn primary" type="submit">Unlock</button>
+  {% if active_learner %}<a class="btn ghost" href="{% url 'home' %}">Back to learning</a>{% endif %}
+</form>
+</section>
+{% endblock %}

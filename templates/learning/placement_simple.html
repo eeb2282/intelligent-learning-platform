@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Quick start{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>{{ a.icon }} {{ a.title }}: quick start</h1>
+<form method="post">{% csrf_token %}
+{% if subject == "writing" %}
+  <p>Write one sentence about your favourite place.</p>
+  <textarea name="text" rows="3" maxlength="600" required></textarea>
+{% else %}
+  <fieldset class="choices"><legend>Which sounds like you?</legend>
+    <label class="choice"><input type="radio" name="level" value="beginner" required> I'm new to chess</label>
+    <label class="choice"><input type="radio" name="level" value="knows_moves"> I know how all the pieces move</label>
+  </fieldset>
+{% endif %}
+  <button class="btn primary" type="submit">Continue</button>
+</form>
+<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="defer"><button class="linklike small" type="submit">Skip for now</button></form>
+</section>
+{% endblock %}

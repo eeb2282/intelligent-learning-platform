@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'chess_home' %}">← Chess</a>{% if review %} · <span class="mode mode-review">Review</span>{% endif %}</p>
+<h1>{{ item.title }}</h1>
+{% if kind == "lessons" %}<p class="card teach">{{ item.text }}</p>{% endif %}
+{{ public|json_script:"puzzle-data" }}
+<div class="chess-layout" data-chess-puzzle data-check-url="{% url 'chess_check' kind item.id %}" data-review="{{ review|yesno:'1,0' }}">
+  <div class="board-col">
+    <p class="task">{% if kind == "lessons" %}{{ item.task }}{% elif item.goal == "mate1" %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: checkmate in one.{% else %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: win material.{% endif %}</p>
+    <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
+    <div class="board-controls">{% if kind == "puzzles" %}<button class="btn small" type="button" data-hint>Hint</button>{% endif %}<button class="btn small ghost" type="button" data-reset>Reset</button></div>
+    <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>
+  </div>
+  <aside class="side card"><ol class="feed" data-feed aria-live="polite"></ol><a class="btn" href="{% url 'chess_home' %}" data-next hidden>Back to chess</a></aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}"></script><script src="{% static 'js/chess-ui.js' %}"></script>{% endblock %}

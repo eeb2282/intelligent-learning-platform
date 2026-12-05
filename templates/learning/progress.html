@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}My progress{% endblock %}
+{% block content %}
+<h1>My progress</h1>
+{% for s in subjects %}
+<section class="card" {% if s.a.rtl %}dir="rtl" lang="ar"{% endif %}>
+  <h2>{{ s.a.icon }} {{ s.a.title }}</h2>
+  {% if s.rows %}<ul class="skills">{% for code, title, p in s.rows %}<li><span class="state {{ p|state_class }}" dir="ltr">{{ p|kid_label }}</span> {{ title }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted" dir="ltr">Not started yet.</p>{% endif %}
+</section>
+{% endfor %}
+{% if badges %}<section class="card"><h2>Milestones</h2><ul class="badges">{% for icon, text in badges %}<li><span>{{ icon }}</span> {{ text }}</li>{% endfor %}</ul></section>{% endif %}
+<p class="small muted">Activity points: {{ xp }}</p>
+{% endblock %}
