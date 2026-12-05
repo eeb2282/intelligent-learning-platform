@@ -35,4 +35,4 @@
 </section>
 <p class="small muted">Skill status: <span class="state {{ proj|state_class }}">{{ proj|kid_label }}</span>{% if proj.clean_correct and proj.state != "independent" and proj.state != "retained" and proj.state != "transferable" %} · {{ proj.clean_correct }} of 3 independent checks done{% endif %}</p>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/numberline.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/numberline.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}

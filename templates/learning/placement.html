@@ -13,4 +13,4 @@
   <p class="small muted">No hints here; this just helps choose a good starting point. The result is provisional.</p>
 </section>
 {% endblock %}
-{% block scripts %}{% load static %}<script src="{% static 'js/numberline.js' %}"></script>{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/numberline.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}

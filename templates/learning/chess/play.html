@@ -28,4 +28,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/chess-engine.js' %}"></script><script src="{% static 'js/chess-ui.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}\"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}
