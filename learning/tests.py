@@ -456,17 +456,14 @@ class CurriculumAndMasteryTests(Base):
         self._answer(url, correct=False)
         self.assertEqual(services.projection(self.younger, "writing", bank.skill(1, topic)).clean_correct, 0)
 
-    def test_level_up_when_every_unit_of_the_grade_is_complete(self):
+    def test_level_up_when_every_unit_of_the_level_is_complete(self):
         from . import curriculum_progress as cp
-        self.younger.arabic_level = 1
-        self.younger.save()
-        m = cp.academy_map(self.younger, "arabic")
         with mock.patch.object(cp.Records, "state", return_value="done"), \
              mock.patch.object(cp.Records, "topic_state", return_value="done"):
-            m = cp.academy_map(self.younger, "arabic")
-            self.assertEqual(cp.maybe_promote(self.younger, "arabic", m), 2)
+            self.assertEqual(cp.maybe_promote(self.younger, "reading"), 3)  # band A covers grades 1-2
         self.younger.refresh_from_db()
-        self.assertEqual(self.younger.arabic_level, 2)
+        self.assertEqual(self.younger.reading_band, "B")
+        self.assertEqual(cp.starting_grade(self.younger, "reading"), 3)
 
     def test_no_level_up_while_units_are_unfinished(self):
         from . import curriculum_progress as cp

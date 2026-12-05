@@ -253,21 +253,21 @@ GRADE_FIELDS = {
 
 
 def maybe_promote(learner, academy, m=None):
-    """Move the learner's starting point up once every unit of their current grade is complete
-    (units are complete only when their grammar topics are mastered and their activities done).
-    Returns the new starting grade, or None if nothing changed."""
+    """Move the learner's level up once every unit of their current level is complete (units are complete only
+    when their grammar topics are mastered and their activities done). Maths and reading levels span two grades,
+    so both grades must be complete. Returns the new starting grade, or None if nothing changed."""
     if academy not in GRADE_FIELDS:
         return None
-    m = m or academy_map(learner, academy)
-    start = m["start"]
-    grade_rows = {g["grade"]: g for g in m["grades"]}
-    current = grade_rows.get(start)
-    if not current or start >= 6 or not all(r["complete"] for r in current["units"]):
-        return None
     field, values = GRADE_FIELDS[academy]
-    new_value = values[start + 1]
-    if getattr(learner, field) == new_value:
-        return None  # e.g. maths bands span two grades; the map already moves on to the next grade
-    setattr(learner, field, new_value)
+    current = getattr(learner, field)
+    span = [g for g, v in values.items() if v == current]
+    if not span or max(span) >= 6:
+        return None
+    m = m or academy_map(learner, academy)
+    rows = [r for g in m["grades"] if g["grade"] in span for r in g["units"]]
+    if not rows or not all(r["complete"] for r in rows):
+        return None
+    new_grade = max(span) + 1
+    setattr(learner, field, values[new_grade])
     learner.save(update_fields=[field])
-    return start + 1
+    return new_grade
