@@ -202,7 +202,8 @@ class ReadingTests(Base):
         r = self.client.post(url, {"q": 1, "try": 0, "choice": wrong, "evidence": [str(q["evidence"][0])]})
         self.assertContains(r, "Reread paragraph")
         r = self.client.post(url, {"q": 1, "try": 1, "choice": wrong, "evidence": [str(q["evidence"][0])]})
-        self.assertContains(r, q["explanation"][:30])
+        from django.utils.html import escape
+        self.assertContains(r, escape(q["explanation"][:30]))
         self.assertEqual(Attempt.objects.filter(learner=self.older, subject="reading").count(), 2)
 
     def test_transfer_passage_is_independent_mode(self):
@@ -238,7 +239,8 @@ class WritingTests(Base):
     def test_independent_prompt_is_novel_and_has_no_hints(self):
         r = self.client.get(reverse("writing_independent", args=["W4"]))
         from domain import writing
-        self.assertContains(r, writing.get("W4")["independent"][0])
+        from django.utils.html import escape
+        self.assertContains(r, escape(writing.get("W4")["independent"][0]))
         self.assertNotContains(r, writing.get("W4")["after"])
 
     def test_dashboard_shows_rubric_and_no_grade(self):

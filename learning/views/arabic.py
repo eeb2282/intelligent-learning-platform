@@ -34,7 +34,7 @@ def _glossary():
 def text(request, tid):
     learner = request.learner
     try:
-        t = arabic.text(tid)
+        t = arabic.get_text(tid)
     except KeyError:
         raise Http404
     try:

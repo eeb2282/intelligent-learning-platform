@@ -166,7 +166,7 @@ UI = {
 }
 
 
-def text(tid):
+def get_text(tid):
     for t in TEXTS:
         if t["id"] == tid:
             return t
