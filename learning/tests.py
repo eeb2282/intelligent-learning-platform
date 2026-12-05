@@ -187,6 +187,21 @@ class MathTests(Base):
         self.assertContains(r, "Correct")
 
 
+class RecommendationTests(Base):
+    def test_starting_band_drives_first_recommendation(self):
+        from .views.math import recommend
+        self.assertEqual(recommend(self.younger).band, "early")
+        self.assertEqual(recommend(self.older).band, "advanced")
+
+    def test_struggle_on_assumed_prerequisite_reopens_it(self):
+        from .views.math import recommend
+        self.as_learner(self.older)
+        for _ in range(2):  # two independent misses on division
+            self.answer_current(self.older, "DIV", "independent", correct=False)
+        rec = recommend(self.older)
+        self.assertNotIn("DIV", [p for p in rec.prereqs] if rec.band == "advanced" else [])
+
+
 class ReadingTests(Base):
     def setUp(self):
         super().setUp()

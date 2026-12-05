@@ -32,8 +32,28 @@ def _status_for(learner):
     return services.projections(learner, "math", list(dmath.SKILLS))
 
 
-def _ready(skill, proj):
-    return all(proj[p].state in ("independent", "retained", "transferable") for p in skill.prereqs)
+MASTERED = ("independent", "retained", "transferable")
+
+
+def _assumed(code, learner):
+    """A skill below the learner's starting band is assumed known (provisionally) until evidence says otherwise."""
+    if learner is None:
+        return False
+    bands = list(dmath.BANDS)
+    start = bands.index(learner.math_band) if learner.math_band in bands else 0
+    return bands.index(dmath.SKILLS[code].band) < start
+
+
+def _ready(skill, proj, learner=None):
+    for p in skill.prereqs:
+        state = proj[p].state
+        if state in MASTERED:
+            continue
+        # assumed-known prerequisites stay assumed unless the child has struggled with them
+        if _assumed(p, learner) and state in ("not_introduced", "introduced", "with_help"):
+            continue
+        return False
+    return True
 
 
 @learner_required
@@ -42,7 +62,7 @@ def home(request):
     proj = _status_for(learner)
     bands = []
     for band in dmath.BANDS:
-        skills = [(s, proj[s.code], _ready(s, proj)) for s in dmath.SKILLS.values() if s.band == band]
+        skills = [(s, proj[s.code], _ready(s, proj, learner)) for s in dmath.SKILLS.values() if s.band == band]
         bands.append((band, skills))
     nxt = recommend(learner, proj)
     return render(request, "learning/math/home.html", {"bands": bands, "recommended": nxt, "start_band": learner.math_band})
@@ -55,7 +75,7 @@ def recommend(learner, proj=None):
     start = order.index(learner.math_band) if learner.math_band in order else 0
     for band in order[start:] + order[:start]:
         for s in dmath.SKILLS.values():
-            if s.band == band and proj[s.code].state not in ("independent", "retained", "transferable") and _ready(s, proj):
+            if s.band == band and proj[s.code].state not in MASTERED and _ready(s, proj, learner):
                 return s
     return None
 
