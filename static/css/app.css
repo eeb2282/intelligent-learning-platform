@@ -1,5 +1,9 @@
 /* ILP "night sky" theme. Rounded display type, per-academy colour, chunky press-down buttons.
    Logical properties throughout so Arabic (RTL) pages mirror correctly. No remote fonts or assets. */
+/* Self-hosted open-licence fonts (SIL OFL 1.1, see static/fonts/*-OFL.txt) so Mac and Windows look the same.
+   If the files are absent, the stacks below fall back to system fonts. */
+@font-face { font-family: "ILP Nunito"; src: url("../fonts/Nunito-Variable.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: "ILP Naskh"; src: url("../fonts/NotoNaskhArabic-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
 :root {
   --sky: #1E2A5A; --sky-2: #33449A; --sun: #FFC93C; --sun-deep: #E0A800;
   --bg: #F3F6FF; --card: #FFFFFF; --ink: #1B2340; --muted: #5A6482; --line: #DCE3F5;
@@ -7,8 +11,8 @@
   --accent: #3F51D1; --accent-deep: #2C3AA6; --accent-soft: #E6E9FF;
   --r-sm: 10px; --r: 16px; --r-lg: 26px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
-  --font-display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Varela Round", system-ui, sans-serif;
-  --font-ar: "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", "Amiri", "Scheherazade New", Arial, serif;
+  --font-display: "ILP Nunito", ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Varela Round", system-ui, sans-serif;
+  --font-ar: "ILP Naskh", "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", "Amiri", "Scheherazade New", Arial, serif;
 }
 .theme-math    { --accent: #F0583F; --accent-deep: #C23E28; --accent-soft: #FFE8E3; }
 .theme-reading { --accent: #0E9E93; --accent-deep: #0A746C; --accent-soft: #DCF5F2; }
@@ -279,6 +283,12 @@ body.arabic main, .arabic .ar-text, [lang=ar] { font-family: var(--font-ar); }
 .tbl tr.dim td { color: #8A92AA; }
 .dash-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; } .dash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .writing-item { margin: 8px 0; } .writing-item summary { cursor: pointer; font-weight: 700; } .rev { margin: 6px 0 10px; }
+
+/* laptops: a little roomier */
+@media (min-width: 1200px) { .wrap { max-width: 1180px; padding-top: 24px; } body { font-size: 17.5px; } .planets { gap: 18px; } }
+.kbd-tip { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+kbd { font: 700 .78rem var(--font); background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; }
+@media (hover: none) { .kbd-tip { display: none; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 480px) {

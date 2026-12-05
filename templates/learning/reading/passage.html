@@ -17,6 +17,7 @@
     <fieldset class="choices" {% if closed %}disabled{% endif %}>{% for o in q.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>
     {% if q.need_evidence %}<p class="small">👉 Then tap the sentence in the passage that <strong>proves</strong> your answer.</p>{% endif %}
     {% if result %}<div class="feedback fb-{{ result.status }}" role="status"><p>{{ result.message }}</p></div>{% endif %}
+    {% if not closed %}<p class="kbd-tip"><kbd>1</kbd>–<kbd>{{ q.options|length }}</kbd> choose an answer, then click the proving sentence, <kbd>Enter</kbd> check</p>{% else %}<p class="kbd-tip"><kbd>N</kbd> next question</p>{% endif %}
     {% if not closed %}<button class="btn primary" type="submit">Check</button>
     {% elif next_q is not None %}<a class="btn primary" href="?q={{ next_q }}">Next question</a>
     {% else %}<a class="btn primary" href="{% url 'reading_home' %}">Finished! Back to passages</a>{% endif %}

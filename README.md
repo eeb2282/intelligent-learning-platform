@@ -28,6 +28,18 @@ bash scripts/run.sh          # http://localhost:8000  (prints the demo parent pa
 
 On Replit: import this repository, then press **Run**. The app uses its own SQLite file and ignores the `DATABASE_URL` Replit adds automatically (set `ILP_DATABASE_URL` only if you deliberately want PostgreSQL). The `.replit` file calls `scripts/run.sh`. Run `bash scripts/setup.sh` once in the Shell first. Use the Replit workspace (development) for the demo; **do not publish/deploy** until the hosting-cost and child-data questions in `docs/DEVIATIONS.md` are resolved.
 
+**Windows (PowerShell):** install Python 3.12 from python.org (tick "Add python.exe to PATH"), then in the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\run.ps1
+```
+Then open http://localhost:8000 in Edge or Chrome.
+
+**Laptop keyboard shortcuts** (learning pages): <kbd>1</kbd>–<kbd>9</kbd> choose an answer, <kbd>Enter</kbd> check, <kbd>H</kbd> hint, <kbd>N</kbd> next question.
+
+**Fonts:** Nunito and Noto Naskh Arabic (SIL Open Font License) are self-hosted from `static/fonts/` so Mac and Windows render the same; without them the site falls back to system fonts.
+
 Demo login: username `parent`. The password is printed by `seed_demo`, or set `DEMO_PARENT_PASSWORD` before seeding.
 
 ## Tests

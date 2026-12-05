@@ -34,6 +34,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="foot" dir="ltr" lang="en">No microphone, no tracking, no external AI.</footer>
+{% if active_learner %}<script src="{% static 'js/shortcuts.js' %}?v={{ ASSET_VERSION }}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

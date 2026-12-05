@@ -26,6 +26,7 @@
       </div>
     {% endif %}
   </form>
+  {% if not closed %}<p class="kbd-tip"><kbd>Enter</kbd> check{% if more_hints %}, <kbd>H</kbd> hint{% endif %}{% if item.kind == "choice" %}, <kbd>1</kbd>–<kbd>2</kbd> choose{% endif %}</p>{% else %}<p class="kbd-tip"><kbd>N</kbd> next question</p>{% endif %}
   {% if hints %}<ol class="hints">{% for h in hints %}<li>💡 {{ h }}</li>{% endfor %}</ol>{% endif %}
   {% if closed %}
     {% if show_solution %}
