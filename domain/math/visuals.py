@@ -106,6 +106,9 @@ def render(visual, interactive=False):
     if not visual:
         return ""
     t = visual.get("type")
+    from . import visuals_space
+    if t in visuals_space.SPACE_VISUAL_TYPES:
+        return visuals_space.render(visual)
     if t == "numberline":
         return numberline(visual.get("min", 0), visual.get("max", 20), visual.get("mark", ()), interactive)
     if t == "dots":

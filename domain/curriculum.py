@@ -13,8 +13,14 @@ CHESS_STAGES = {1: "Pawn", 2: "Knight", 3: "Bishop", 4: "Rook", 5: "Queen", 6: "
 
 
 def _math_units():
-    from domain.math import skills_number, skills_space
-    return list(getattr(skills_number, "NUMBER_CURRICULUM", [])) + list(getattr(skills_space, "SPACE_CURRICULUM", []))
+    import importlib
+    out = []
+    for name, attr in (("skills_number", "NUMBER_CURRICULUM"), ("skills_space", "SPACE_CURRICULUM")):
+        try:
+            out += list(getattr(importlib.import_module(f"domain.math.{name}"), attr, []))
+        except ImportError:
+            pass
+    return out
 
 
 def _reading_units():

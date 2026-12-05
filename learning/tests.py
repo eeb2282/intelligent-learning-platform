@@ -470,3 +470,17 @@ class CurriculumAndMasteryTests(Base):
         self.assertIsNone(cp.maybe_promote(self.younger, "reading"))
         self.younger.refresh_from_db()
         self.assertEqual(self.younger.reading_band, "A")
+
+
+class MathChoiceItemTests(Base):
+    def test_choice_skill_answers_are_checked(self):
+        self.as_learner(self.younger)
+        code = next(c for c, s in dmath.SKILLS.items() if dmath.item(dmath.make_id(c, "practice", 1)).kind == "choice")
+        self.client.get(reverse("math_activity", args=[code, "practice"]))
+        act = Activity.objects.filter(learner=self.younger, skill=code, closed_at__isnull=True).latest("created_at")
+        it = dmath.item(act.item_ref)
+        r = self.client.post(reverse("math_activity", args=[code, "practice"]),
+                             {"activity": str(act.id), "try": act.tries, "choice": it.answer_choice, "action": "submit"})
+        self.assertEqual(r.status_code, 200)
+        att = Attempt.objects.filter(activity=act).latest("created_at")
+        self.assertTrue(att.correct, code)
