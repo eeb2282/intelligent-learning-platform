@@ -10,9 +10,9 @@
 <section class="card"><h2>Lessons</h2>
 <ol class="lesson-list">{% for l in lessons %}<li><a href="{% url 'chess_puzzle' 'lessons' l.id %}">{{ l.title }}</a>{% if l.id in solved %} ✅{% endif %}</li>{% endfor %}</ol></section>
 <section class="card"><h2>Puzzles</h2>
-<div class="puzzle-grid">{% for p in puzzles %}<a class="puzzle-tile{% if p.id in solved %} solved{% endif %}" href="{% url 'chess_puzzle' 'puzzles' p.id %}"><strong>{{ p.title }}</strong><span class="small">{{ p.motif|cut:"_"|title }} · level {{ p.level }}</span></a>{% endfor %}</div></section>
+<div class="puzzle-grid">{% for p in puzzles %}<a class="puzzle-tile{% if p.id in solved %} solved{% endif %}" href="{% url 'chess_puzzle' 'puzzles' p.id %}"><strong>{{ p.title }}</strong><span class="small">{{ p.motif|motif_label }} · level {{ p.level }}</span></a>{% endfor %}</div></section>
 <section class="card"><h2>Skills</h2><ul class="skills">{% with p=proj|get:"rules" %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> Rules and piece movement</li>{% endwith %}
-{% for m in motifs %}{% with p=proj|get:m %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> {{ m|cut:"_"|title }}</li>{% endwith %}{% endfor %}</ul></section>
+{% for m in motifs %}{% with p=proj|get:m %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> {{ m|motif_label }}</li>{% endwith %}{% endfor %}</ul></section>
 {% if games %}<section class="card"><h2>Recent games</h2><ul>{% for g in games %}<li>{{ g.created_at|date:"j M" }} vs {{ g.bot }}: {{ g.result }} ({{ g.reason }})</li>{% endfor %}</ul></section>{% endif %}
 <p class="small muted">Rules engine and bots: original ILP code. Bot levels are internal settings, not Elo ratings.</p>
 {% endblock %}

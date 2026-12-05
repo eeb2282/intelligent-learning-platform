@@ -22,7 +22,7 @@ def home(request):
     learner = request.learner
     from ..catalog import ARABIC_SKILLS
     proj = services.projections(learner, "arabic", list(ARABIC_SKILLS))
-    return render(request, "learning/arabic/home.html", _ctx(learner, texts=sorted(arabic.TEXTS, key=lambda t: (t["level"], t["id"])), proj=proj, skills=ARABIC_SKILLS,
+    return render(request, "learning/arabic/home.html", _ctx(learner, texts=sorted(arabic.TEXTS, key=lambda t: (t["level"], int(t["id"][2:]))), proj=proj, skills=ARABIC_SKILLS,
                                                              level=learner.arabic_level))
 
 

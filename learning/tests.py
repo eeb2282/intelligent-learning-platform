@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.models import Household, LearnerProfile, ParentMembership
 from domain import math as dmath
-from domain import reading
+from domain import arabic, reading
 from domain.math.answers import fmt
 
 from . import services
@@ -65,8 +65,11 @@ class SmokeTests(Base):
             urls += [reverse("math_activity", args=[c, "practice"]) for c in dmath.SKILLS]
             urls += [reverse("reading_passage", args=[p["id"]]) for p in reading.PASSAGES]
             urls += [reverse("writing_lesson", args=["W1"]), reverse("writing_independent", args=["W8"])]
-            urls += [reverse("arabic_text", args=["AR1"]), reverse("chess_puzzle", args=["puzzles", "P1"]),
-                     reverse("chess_puzzle", args=["lessons", "L1"]), reverse("chess_play") + "?mode=assessment"]
+            urls += [reverse("arabic_text", args=[t["id"]]) for t in arabic.TEXTS]
+            urls += [reverse("chess_puzzle", args=["puzzles", p["id"]]) for p in CHESS["puzzles"]]
+            urls += [reverse("chess_puzzle", args=["lessons", x["id"]]) for x in CHESS["lessons"]]
+            urls += [reverse("arabic_order") + f"?o={i}" for i in range(len(arabic.WORD_ORDER))]
+            urls += [reverse("chess_play") + "?mode=assessment"]
             urls += [reverse("placement", args=[s]) for s in ("math", "reading", "arabic", "writing", "chess")]
             for url in urls:
                 r = self.client.get(url)
@@ -377,3 +380,9 @@ class PlacementAndDashboardTests(Base):
         self.assertEqual(Attempt.objects.filter(learner=self.younger).count(), 0)
         r = self.client.get(reverse("dashboard", args=[self.older.id]))
         self.assertContains(r, "1 / 1")
+
+
+class CatalogLabelTests(TestCase):
+    def test_every_chess_motif_has_a_friendly_label(self):
+        from .catalog import CHESS_MOTIF_LABELS, CHESS_MOTIFS
+        self.assertEqual(set(CHESS_MOTIFS) - set(CHESS_MOTIF_LABELS), set())

@@ -470,6 +470,150 @@
     "Qh4+"
    ],
    "side": "b"
+  },
+  {
+   "id": "P17",
+   "title": "Back rank with the queen",
+   "motif": "back_rank",
+   "level": 1,
+   "fen": "6k1/5ppp/8/8/8/8/8/4Q1K1 w - - 0 1",
+   "goal": "mate1",
+   "hint": "The black pawns are a wall in front of their own king.",
+   "explain": "The queen checks along the back rank, and the king's own pawns stop it escaping.",
+   "accept": [
+    "e1e8"
+   ],
+   "solution_san": [
+    "Qe8#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P18",
+   "title": "Queen and bishop team",
+   "motif": "queen_bishop",
+   "level": 2,
+   "fen": "6k1/5p1p/6p1/8/3Q4/8/1B6/6K1 w - - 0 1",
+   "goal": "mate1",
+   "hint": "Your bishop is aiming down the long diagonal. Which squares does it protect?",
+   "explain": "The bishop guards the long diagonal, so the queen can check on g7 or along the back rank and the king has nowhere to go.",
+   "accept": [
+    "d4d8",
+    "d4g7",
+    "d4h8"
+   ],
+   "solution_san": [
+    "Qd8#",
+    "Qg7#",
+    "Qh8#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P19",
+   "title": "Discovered check",
+   "motif": "discovered_attack",
+   "level": 2,
+   "fen": "4k3/7q/8/8/4B3/8/8/4R1K1 w - - 0 1",
+   "goal": "win",
+   "hint": "If the bishop moves, the rook behind it gives check.",
+   "explain": "Bxh7+ takes the queen and uncovers a check from the rook at the same time. (Bg6+ also works: after the check, the bishop takes the queen next move.)",
+   "accept": [
+    "e4h7",
+    "e4g6"
+   ],
+   "solution_san": [
+    "Bxh7+",
+    "Bg6+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P20",
+   "title": "Pin the queen",
+   "motif": "pin",
+   "level": 3,
+   "fen": "4k3/3q4/8/8/P7/8/8/5BK1 w - - 0 1",
+   "goal": "win",
+   "hint": "Line up a bishop with the queen and the king behind it. Make sure the bishop is protected.",
+   "explain": "Bb5 pins the queen to the king. It can only take the bishop, and then the a4 pawn takes back, so White wins the queen for a bishop.",
+   "accept": [
+    "f1b5"
+   ],
+   "solution_san": [
+    "Bb5"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P21",
+   "title": "Make a queen",
+   "motif": "promotion",
+   "level": 1,
+   "fen": "8/1P6/3n4/8/8/8/k7/6K1 w - - 0 1",
+   "goal": "win",
+   "hint": "Your pawn is one step from the end of the board, and the black knight is about to take it.",
+   "explain": "b8=Q at once. The knight attacks b7 but not b8, so the new queen is safe. If you wait, the knight takes your pawn.",
+   "accept": [
+    "b7b8q"
+   ],
+   "solution_san": [
+    "b8=Q"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P22",
+   "title": "Black's back-rank queen",
+   "motif": "back_rank",
+   "level": 1,
+   "fen": "6k1/5ppp/8/8/8/8/q4PPP/6K1 b - - 0 1",
+   "goal": "mate1",
+   "hint": "White's king is boxed in by its own pawns.",
+   "explain": "The queen reaches the first rank with check. The white pawns block every escape square.",
+   "accept": [
+    "a2b1",
+    "a2a1"
+   ],
+   "solution_san": [
+    "Qb1#",
+    "Qa1#"
+   ],
+   "side": "b"
+  },
+  {
+   "id": "P23",
+   "title": "Royal fork",
+   "motif": "fork",
+   "level": 2,
+   "fen": "q3k3/8/8/1N6/8/8/8/4K3 w - - 0 1",
+   "goal": "win",
+   "hint": "Find a knight jump that checks the king and attacks the queen.",
+   "explain": "Nc7+ forks the king and queen. After the king moves, the knight takes the queen.",
+   "accept": [
+    "b5c7"
+   ],
+   "solution_san": [
+    "Nc7+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P24",
+   "title": "Pawn holds the door",
+   "motif": "pawn_support",
+   "level": 2,
+   "fen": "6k1/5p1p/5P1Q/8/8/8/8/7K w - - 0 1",
+   "goal": "mate1",
+   "hint": "Your pawn on f6 protects one square right next to the king.",
+   "explain": "Qg7 is checkmate: the pawn on f6 protects the queen, and the queen covers f8 and h8.",
+   "accept": [
+    "h6g7"
+   ],
+   "solution_san": [
+    "Qg7#"
+   ],
+   "side": "w"
   }
  ]
 }

@@ -10,7 +10,7 @@
   <form method="post">{% csrf_token %}<input type="hidden" name="o" value="{{ oi }}"><input type="hidden" name="try" value="{{ act.tries }}">
     <input type="hidden" name="sequence" data-sequence>
     <noscript><p dir="ltr" class="small">This activity needs JavaScript to arrange the word tiles.</p></noscript>
-    {% if result %}<div class="feedback fb-{{ result.status }}"><p>{{ result.message }}</p></div>{% endif %}
+    {% if result %}<div role="status" class="feedback fb-{{ result.status }}"><p>{{ result.message }}</p></div>{% endif %}
     {% if not closed %}<button class="btn primary" type="submit">{{ UI.check }}</button> <button class="btn ghost" type="button" data-reset>إِعَادَةٌ</button>
     {% elif next_o is not None %}<a class="btn primary" href="?o={{ next_o }}">التَّالِي</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}
     {% if closed %}<p class="small">مِنَ الْإِجَابَاتِ الصَّحِيحَةِ: {{ item.accept.0 }}</p>{% endif %}

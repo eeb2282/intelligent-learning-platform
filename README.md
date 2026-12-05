@@ -11,11 +11,11 @@ A family learning website with three independent learner profiles, student and p
 | Profiles | One parent login per household; independent learner profiles with separate records. Child mode keeps the learner ID server-side, and leaving it needs the parent password. |
 | Placement | A brief, skippable, adaptive start check per subject (maths up to 6 items; reading and Arabic up to 6 questions; one writing sample; chess self-report). Always labelled *provisional*. |
 | Mathematics | 21 skills, from counting and number bonds to 10 up to multiplying fractions, order of operations and two-step equations. Worked examples, progressive hints, misconception detection with remediation links, independent checks on fresh item families, story (transfer) problems, and visual models (number line, ten-frames, arrays, fraction bars, bar models). Early-number items are validated and scored by the governed `ilp_core` v0.1.3 engine. |
-| Reading | 9 original passages in 3 bands (fiction and informational). Questions require selecting evidence sentences; a wrong answer sends the learner back to the right paragraph to retry. Transfer passages are answered independently. |
+| Reading | 15 original passages in 3 bands (fiction and informational, including Jordan-set stories and history). Questions require selecting evidence sentences; a wrong answer sends the learner back to the right paragraph to retry. Transfer passages are answered independently. |
 | Writing | 10 sentence-to-paragraph micro-lessons: model, write, focused feedback (what works plus one next step), revise, then see the model. Independent novel prompts. Every original and revision is stored. No grade equivalents. |
-| Arabic | MSA only, right-to-left. 6 fully vowelled original texts, comprehension with return-to-sentence, 30 vocabulary cards, 20 grammar items (including verb tenses, prepositions and question words), 8 word-order tasks and 6 sentence-writing prompts. Read-to-Me uses the device voice, with speed control, replay and tap-to-hear. Diacritics toggle. **No microphone.** |
-| Chess | Original rules engine (perft-verified), 4 bots with personalities and levels, coach feed in a non-interactive side panel, 10 lessons and 16 engine-verified puzzles. Test games have the coach off. |
-| Shared | Mastery states (not introduced → transferable) derived from attempt history; spaced review (1, 3, 7, 14, 30, 90 days, bounded queue); idempotent scoring; XP kept separate from mastery; parent export and deletion. |
+| Arabic | MSA only, right-to-left. 10 fully vowelled original texts (3 at level 1), comprehension with return-to-sentence, 38 vocabulary cards, 20 grammar items (including verb tenses, prepositions and question words), 12 word-order tasks and 8 sentence-writing prompts. Read-to-Me uses the device voice, with speed control, replay and tap-to-hear. Diacritics toggle. **No microphone.** |
+| Chess | Original rules engine (perft-verified), 4 bots with personalities and levels, coach feed in a non-interactive side panel, 10 lessons and 24 engine-verified puzzles across 14 themes (mates, forks, pins, skewers, discovered attacks, promotion). Test games have the coach off. |
+| Shared | Mastery states (not introduced → transferable) derived from attempt history; spaced review (1, 3, 7, 14, 30, 90 days, bounded queue); idempotent scoring; XP kept separate from mastery; parent export and deletion; one-command backup and restore of all records. |
 
 ## Quick start (local or Replit)
 
@@ -40,6 +40,8 @@ Then open http://localhost:8000 in Edge or Chrome.
 
 **Fonts:** Nunito and Noto Naskh Arabic (SIL Open Font License) are self-hosted from `static/fonts/` so Mac and Windows render the same; without them the site falls back to system fonts.
 
+**Backups:** every start makes a safety copy in `data/backups/`. Make one any time with `bash scripts/backup.sh` (Windows: `scripts\backup.ps1`). To restore, stop the site, run `python3 manage.py restore_db` to list backups, then `python3 manage.py restore_db <file> --yes`. The newest 14 backups are kept.
+
 Demo login: username `parent`. The password is printed by `seed_demo`, or set `DEMO_PARENT_PASSWORD` before seeding.
 
 ## Tests
@@ -47,7 +49,7 @@ Demo login: username `parent`. The password is printed by `seed_demo`, or set `D
 ```bash
 bash scripts/test_all.sh
 ```
-Runs: domain tests (pure Python), chess engine perft and rules tests (Node), the chess content verifier, Django web tests (isolation, security headers, idempotency, mastery, review, reading, writing, Arabic, chess, placement, dashboard, export/delete), and the original `ilp_core` v0.1.3 suite (414 tests).
+Runs: domain tests (pure Python), chess engine perft and rules tests (Node), the chess content verifier, Django web tests (isolation, security headers, idempotency, mastery, review, reading, writing, Arabic, chess, placement, dashboard, export/delete, backup/restore, error pages, every page for every learner), and the original `ilp_core` v0.1.3 suite (414 tests).
 
 ## Architecture
 

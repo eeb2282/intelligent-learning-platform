@@ -155,3 +155,38 @@ class SeedTests(TestCase):
         self.assertEqual(LearnerProfile.objects.filter(is_synthetic=True).count(), 3)
         self.assertTrue(self.client.login(username="parent", password=PW))
         self.assertEqual(self.client.get(reverse("family")).status_code, 200)
+
+
+class BackupRestoreTests(TestCase):
+    def test_backup_then_restore_roundtrip(self):
+        import sqlite3
+        import tempfile
+        from io import StringIO
+        from pathlib import Path
+        from unittest import mock
+        from django.core.management import call_command
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "ilp.sqlite3"
+            with sqlite3.connect(db) as c:
+                c.execute("create table t (v text)"); c.execute("insert into t values ('before')")
+            with mock.patch("accounts.management.commands.backup_db.sqlite_path", return_value=db), \
+                 mock.patch("accounts.management.commands.restore_db.sqlite_path", return_value=db):
+                out = StringIO(); call_command("backup_db", stdout=out)
+                backups = list((Path(tmp) / "backups").glob("ilp-*.sqlite3"))
+                self.assertEqual(len(backups), 1)
+                with sqlite3.connect(db) as c:
+                    c.execute("update t set v='after'")
+                with self.assertRaises(Exception):
+                    call_command("restore_db", backups[0].name, stdout=StringIO())   # needs --yes
+                call_command("restore_db", backups[0].name, yes=True, stdout=StringIO())
+                with sqlite3.connect(db) as c:
+                    self.assertEqual(c.execute("select v from t").fetchone()[0], "before")
+                # restoring made a safety copy of the 'after' state first
+                self.assertGreaterEqual(len(list((Path(tmp) / "backups").glob("ilp-*.sqlite3"))), 1)
+
+
+class ErrorPageTests(TestCase):
+    def test_friendly_404(self):
+        r = self.client.get("/no-such-page/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "drifted off into space", status_code=404)

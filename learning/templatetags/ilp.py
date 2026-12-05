@@ -31,3 +31,9 @@ def label_of(mapping, key):
         return mapping[key]
     except (KeyError, TypeError):
         return key
+
+
+@register.filter
+def motif_label(code):
+    from learning.catalog import CHESS_MOTIF_LABELS
+    return CHESS_MOTIF_LABELS.get(code, str(code).replace("_", " ").capitalize())

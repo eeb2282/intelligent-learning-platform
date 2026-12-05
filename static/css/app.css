@@ -296,3 +296,7 @@ kbd { font: 700 .78rem var(--font); background: #fff; border: 1px solid var(--li
   .sky-body { padding: 24px 18px 34px; } .sky-avatar { width: 72px; height: 72px; font-size: 2.4rem; }
   .points { position: static; order: 3; } .moon { width: 52px; height: 52px; top: 14px; inset-inline-end: 14px; } .topbar { padding: 8px 12px; } .nav a { padding: 7px 8px; font-size: .92rem; }
 }
+
+/* Error pages */
+.error-page { text-align: center; margin-block: 3rem; }
+.error-page h1 { margin-bottom: .5rem; }

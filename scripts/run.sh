@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT="${PORT:-8000}"
+[ -f data/ilp.sqlite3 ] && python3 manage.py backup_db >/dev/null 2>&1 || true   # safety copy before migrating
 python3 manage.py migrate --noinput
 if [ "${APP_ENV:-development}" = "production" ]; then
   python3 manage.py collectstatic --noinput >/dev/null

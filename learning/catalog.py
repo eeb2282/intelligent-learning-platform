@@ -7,6 +7,12 @@ from domain import arabic, math as dmath, reading, writing
 CHESS_FILE = Path(__file__).resolve().parents[1] / "domain" / "chess" / "puzzles.json"
 CHESS = json.loads(CHESS_FILE.read_text(encoding="utf-8"))
 CHESS_MOTIFS = sorted({p["motif"] for p in CHESS["puzzles"]})
+CHESS_MOTIF_LABELS = {
+    "arabian_mate": "Arabian mate", "back_rank": "Back-rank mate", "discovered_attack": "Discovered attack",
+    "f7_attack": "Attacking f7", "fork": "Forks", "hanging_piece": "Free pieces", "king_queen_mate": "King and queen mate",
+    "pawn_support": "Pawn support", "pin": "Pins", "promotion": "Promotion", "queen_bishop": "Queen and bishop",
+    "skewer": "Skewers", "smothered_mate": "Smothered mate", "two_rooks": "Two-rook mate",
+}
 
 ARABIC_SKILLS = {
     "comprehension": "فَهْمُ الْمَقْرُوءِ",
@@ -26,7 +32,7 @@ ACADEMIES = {
     "arabic": {"title": "أَكَادِيمِيَّةُ اللُّغَةِ الْعَرَبِيَّةِ", "icon": "🌙", "url": "arabic_home", "rtl": True,
                "skills": ARABIC_SKILLS, "version": arabic.CONTENT_VERSION},
     "chess": {"title": "Chess Academy", "icon": "♞", "url": "chess_home",
-              "skills": {"rules": "Rules and piece movement", **{m: m.replace("_", " ").title() for m in CHESS_MOTIFS}},
+              "skills": {"rules": "Rules and piece movement", **{m: CHESS_MOTIF_LABELS.get(m, m.replace("_", " ").capitalize()) for m in CHESS_MOTIFS}},
               "version": CHESS["version"]},
 }
 

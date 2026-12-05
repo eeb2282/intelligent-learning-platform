@@ -9,7 +9,7 @@
     <textarea id="t" name="text" rows="3" maxlength="500" required lang="ar" dir="rtl">{{ text_value }}</textarea>
     <button class="btn primary" type="submit">{{ UI.check }}</button>
   </form>
-  {% if result %}<div class="feedback fb-{% if result.status == 'met' %}correct{% else %}incorrect{% endif %}"><p>{{ result.message }}</p><p class="small muted">{{ result.note }}</p></div>
+  {% if result %}<div role="status" class="feedback fb-{% if result.status == 'met' %}correct{% else %}incorrect{% endif %}"><p>{{ result.message }}</p><p class="small muted">{{ result.note }}</p></div>
     {% if next_s is not None %}<a class="btn" href="?s={{ next_s }}">التَّالِي</a>{% endif %}{% endif %}
 </section>
 {% endblock %}
