@@ -685,7 +685,11 @@ def graph_errors():
 
 
 # Curriculum skills (Grade 1-6) live in their own modules and join the graph here.
+from .skills_number import NUMBER_MISCONCEPTIONS, NUMBER_SKILLS  # noqa: E402
 from .skills_space import SPACE_MISCONCEPTIONS, SPACE_SKILLS  # noqa: E402
+
+SKILLS.update({s.code: s for s in NUMBER_SKILLS})
+MISCONCEPTIONS.update({k: v for k, v in NUMBER_MISCONCEPTIONS.items() if k not in MISCONCEPTIONS})
 
 SKILLS.update({s.code: s for s in SPACE_SKILLS})
 MISCONCEPTIONS.update({k: v for k, v in SPACE_MISCONCEPTIONS.items() if k not in MISCONCEPTIONS})
