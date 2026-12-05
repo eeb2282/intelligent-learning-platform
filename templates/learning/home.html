@@ -41,6 +41,7 @@
       <span class="planet-name">{{ c.name }}</span>
       <span class="planet-stars" dir="ltr">{% if c.mastered %}★ {{ c.mastered }} of {{ c.total }} on my own{% elif c.started %}{{ c.started }} of {{ c.total }} started{% else %}Not started yet{% endif %}</span>
     </a>
+    {% if c.next_unit %}<a class="next-chip" href="{{ c.next_unit.url }}"{% if c.a.rtl %} lang="ar" dir="rtl"{% endif %}><span class="small muted" dir="ltr" lang="en">Next:</span> {{ c.next_unit.title }}</a>{% endif %}
     {% if not c.placement %}<a class="chip chip-link" href="{% url 'placement' c.key %}">Quick start check</a>
     {% elif c.placement.status == "deferred" %}<a class="chip chip-link" href="{% url 'placement' c.key %}?start=1">Quick start check</a>{% endif %}
   </li>

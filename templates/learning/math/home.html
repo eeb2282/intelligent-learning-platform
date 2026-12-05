@@ -3,6 +3,7 @@
 {% block title %}Mathematics{% endblock %}
 {% block content %}
 <h1>🔢 Mathematics Academy</h1>
+<div class="academy-tools"><a class="btn primary" href="{% url 'curriculum' 'math' %}">🗺️ Learning map: Grade 1 to 6</a></div>
 {% if recommended %}<p class="card highlight">Suggested next: <a class="btn primary" href="{% url 'math_lesson' recommended.code %}">{{ recommended.title }}</a></p>{% endif %}
 {% for band, skills in bands %}
 <section class="card">

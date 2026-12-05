@@ -3,6 +3,7 @@
 {% block content %}
 <h1>{{ UI.vocab }}</h1>
 {% include "learning/arabic/_nav.html" %}
+{% if unit_title %}<h2>{{ unit_title }}</h2>{% endif %}
 <p class="small" dir="ltr">Study the words, then practise them in <a href="{% url 'review' %}">Review</a>: you'll type each word from its meaning.</p>
 <div class="vocab-grid">
 {% for w, bare, d, ex in vocab %}

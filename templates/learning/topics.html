@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load ilp %}
+{% block title %}{{ title }}{% endblock %}
+{% block lang %}{% if rtl %}ar{% else %}en{% endif %}{% endblock %}{% block dir %}{% if rtl %}rtl{% else %}ltr{% endif %}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url back.0 %}">{{ back.1 }}</a></p>
+<h1>{{ title }}</h1>
+<p class="muted" dir="ltr" lang="en">Each topic: learn the rule, practise with help, then check yourself on new questions. 3 right in a row on two different days masters it.</p>
+{% for g in grades %}
+<details class="grade-block"{% if g.grade == open_grade %} open{% endif %}>
+  <summary><span class="grade-name">{{ grade_word }} {{ g.grade }}</span><span class="small muted">{{ g.topics|length }}</span></summary>
+  <div class="unit-list">
+  {% for t in g.topics %}
+    <article class="unit-card{% if t.proj.state == 'independent' or t.proj.state == 'retained' or t.proj.state == 'transferable' %} complete{% endif %}">
+      <h3><a href="{{ t.url }}">{{ t.topic }}</a></h3>
+      <p class="small"><span class="state {{ t.proj|state_class }}" dir="ltr">{{ t.proj|kid_label }}</span></p>
+    </article>
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
+{% endblock %}

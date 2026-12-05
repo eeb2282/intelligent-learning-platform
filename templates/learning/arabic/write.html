@@ -4,12 +4,12 @@
 <h1>{{ UI.writing }}</h1>
 {% include "learning/arabic/_nav.html" %}
 <section class="card">
-  <form method="post">{% csrf_token %}<input type="hidden" name="s" value="{{ si }}">
+  <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ prompt.id }}"><input type="hidden" name="unit" value="{{ unit }}"><p class="small muted">{{ si|add:1 }} / {{ total }}</p>
     <label class="prompt" for="t">{{ prompt.prompt }}</label>
     <textarea id="t" name="text" rows="3" maxlength="500" required lang="ar" dir="rtl">{{ text_value }}</textarea>
     <button class="btn primary" type="submit">{{ UI.check }}</button>
   </form>
   {% if result %}<div role="status" class="feedback fb-{% if result.status == 'met' %}correct{% else %}incorrect{% endif %}"><p>{{ result.message }}</p><p class="small muted">{{ result.note }}</p></div>
-    {% if next_s is not None %}<a class="btn" href="?s={{ next_s }}">التَّالِي</a>{% endif %}{% endif %}
+    {% if next_url %}<a class="btn" href="{{ next_url }}">التَّالِي</a>{% elif done_url %}<a class="btn" href="{{ done_url }}">عُدْ إِلَى الْخَرِيطَةِ</a>{% endif %}{% endif %}
 </section>
 {% endblock %}

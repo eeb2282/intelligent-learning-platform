@@ -56,6 +56,12 @@ GOALS = {
     "paragraph_shape": "Goal: topic sentence, 2-3 details, closing sentence.",
 }
 
+# Wording for checks added in content 0.3 lives next to the checks; existing entries win.
+for _k, _v in analyzer.PRAISE_EXTRA.items():
+    PRAISE.setdefault(_k, _v)
+for _k, _v in analyzer.GOALS_EXTRA.items():
+    GOALS.setdefault(_k, _v)
+
 
 def analyse(lesson, text):
     text = (text or "")[:MAX_CHARS]

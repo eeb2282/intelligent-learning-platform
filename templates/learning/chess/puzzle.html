@@ -13,7 +13,7 @@
     <div class="board-controls">{% if kind == "puzzles" %}<button class="btn small" type="button" data-hint>Hint</button>{% endif %}<button class="btn small ghost" type="button" data-reset>Reset</button></div>
     <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>
   </div>
-  <aside class="side card"><ol class="feed" data-feed aria-live="polite"></ol><a class="btn" href="{% url 'chess_home' %}" data-next hidden>Back to chess</a></aside>
+  <aside class="side card"><ol class="feed" data-feed aria-live="polite"></ol><a class="btn primary" href="{% if next_url %}{{ next_url }}{% else %}{% url 'chess_home' %}{% endif %}" data-next hidden>{{ next_label }}</a></aside>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}\"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}

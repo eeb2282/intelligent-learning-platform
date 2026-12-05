@@ -3,15 +3,24 @@
 {% block title %}Reading{% endblock %}
 {% block content %}
 <h1>📖 English Reading</h1>
-<div class="grid2">
-{% for r in rows %}
-  <article class="card passage-card{% if r.recommended %} highlight{% endif %}">
-    <h2><a href="{% url 'reading_passage' r.p.id %}">{{ r.p.title }}</a></h2>
-    <p class="small muted">{{ r.p.genre|title }} · {{ r.p.topic }} · band {{ r.p.band }}{% if r.p.role == "transfer" %} · <strong>new-text challenge (on your own)</strong>{% else %} · practice with feedback{% endif %}</p>
-    <p class="small">{{ r.answered }} of {{ r.total }} questions answered{% if r.recommended %} <span class="tag">suggested for you</span>{% endif %}</p>
+<div class="academy-tools"><a class="btn primary" href="{% url 'curriculum' 'reading' %}">🗺️ Learning map: Grade 1 to 6</a></div>
+{% for g in grades %}
+<details class="grade-block"{% if g.grade == open_grade %} open{% endif %}>
+  <summary><span class="grade-name">Grade {{ g.grade }}</span><span class="small muted">{{ g.count }} passages</span></summary>
+  <div class="unit-list">
+  {% for row in g.units %}
+  <article class="unit-card{% if row.done == row.items|length %} complete{% endif %}">
+    <p class="unit-strand">{{ row.unit.strand }}</p>
+    <h3>{{ row.unit.title }}</h3>
+    <ol class="steps-list">
+      {% for x in row.items %}<li class="{% if x.answered >= x.total %}step-done{% elif x.answered %}step-started{% else %}step-new{% endif %}"><span class="step-icon" aria-hidden="true">{% if x.answered >= x.total %}✓{% elif x.answered %}◐{% else %}○{% endif %}</span><a href="{% url 'reading_passage' x.p.id %}">{{ x.p.title }}</a>{% if x.p.role == "transfer" %} <span class="small muted">· on your own</span>{% endif %}</li>{% endfor %}
+    </ol>
+    <p class="small muted">{{ row.done }} of {{ row.items|length }} finished</p>
   </article>
+  {% endfor %}
+  </div>
+</details>
 {% endfor %}
-</div>
 <section class="card"><h2>Reading skills</h2><ul class="skills">{% for code, label in skills.items %}{% with p=proj|get:code %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> {{ label }}</li>{% endwith %}{% endfor %}</ul></section>
 <p class="small muted">Passages: original texts ({{ status }}).</p>
 {% endblock %}

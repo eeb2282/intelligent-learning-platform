@@ -7,12 +7,12 @@
   <p class="small muted">{{ oi|add:1 }} / {{ total }}</p>
   <div class="tiles" data-tiles>{% for w in item.tiles %}<button type="button" class="tile" data-word="{{ w }}" {% if closed %}disabled{% endif %}>{{ w }}</button>{% endfor %}</div>
   <div class="answer-line" data-line aria-live="polite"></div>
-  <form method="post">{% csrf_token %}<input type="hidden" name="o" value="{{ oi }}"><input type="hidden" name="try" value="{{ act.tries }}">
+  <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="try" value="{{ act.tries }}">
     <input type="hidden" name="sequence" data-sequence>
     <noscript><p dir="ltr" class="small">This activity needs JavaScript to arrange the word tiles.</p></noscript>
     {% if result %}<div role="status" class="feedback fb-{{ result.status }}"><p>{{ result.message }}</p></div>{% endif %}
     {% if not closed %}<button class="btn primary" type="submit">{{ UI.check }}</button> <button class="btn ghost" type="button" data-reset>إِعَادَةٌ</button>
-    {% elif next_o is not None %}<a class="btn primary" href="?o={{ next_o }}">التَّالِي</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}
+    {% elif next_url %}<a class="btn primary" href="{{ next_url }}">التَّالِي</a>{% else %}{% if done_url %}<a class="btn primary" href="{{ done_url }}">أَحْسَنْتَ! عُدْ إِلَى الْخَرِيطَةِ</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}{% endif %}
     {% if closed %}<p class="small">مِنَ الْإِجَابَاتِ الصَّحِيحَةِ: {{ item.accept.0 }}</p>{% endif %}
   </form>
 </section>

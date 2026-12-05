@@ -386,3 +386,90 @@ class CatalogLabelTests(TestCase):
     def test_every_chess_motif_has_a_friendly_label(self):
         from .catalog import CHESS_MOTIF_LABELS, CHESS_MOTIFS
         self.assertEqual(set(CHESS_MOTIFS) - set(CHESS_MOTIF_LABELS), set())
+
+
+class CurriculumAndMasteryTests(Base):
+    """Learning maps, mastery-gated topic practice and moving up a level."""
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.younger)
+
+    def test_every_curriculum_map_renders(self):
+        for academy in ("math", "reading", "writing", "arabic", "chess"):
+            r = self.client.get(reverse("curriculum", args=[academy]))
+            self.assertEqual(r.status_code, 200, academy)
+        self.assertContains(self.client.get(reverse("curriculum", args=["reading"])), "Grade 1")
+        self.assertEqual(self.client.get(reverse("curriculum", args=["nope"])).status_code, 404)
+
+    def test_topic_pages_render(self):
+        self.assertContains(self.client.get(reverse("writing_drill")), "Grade 1")
+        self.assertEqual(self.client.get(reverse("arabic_grammar")).status_code, 200)
+
+    def _answer(self, url, correct=True):
+        from .banks import BANKS
+        page = self.client.get(url)
+        act = page.context["act"]
+        item = BANKS["drill"].find(act.item_ref.split(":", 1)[1])
+        choice = item["answer"] if correct else (item["answer"] + 1) % len(item["options"])
+        return self.client.post(url, {"t": page.context["tid"], "act": act.pk, "try": act.tries, "choice": choice})
+
+    def test_topic_mastery_needs_practice_then_three_fresh_checks_over_two_sessions(self):
+        from .banks import BANKS
+        from .views.practice import practice_url
+        bank = BANKS["drill"]
+        topic = bank.topics(1)[0]
+        url = practice_url("drill", 1, topic, start="1")
+        learn = self.client.get(practice_url("drill", 1, topic))
+        self.assertEqual(learn.context["phase"], "learn")
+        self.new_session()
+        for _ in range(3):  # practice with feedback (assisted, never mastery)
+            r = self._answer(url)
+            self.assertEqual(r.context["phase"], "practice")
+        self.assertEqual(services.projection(self.younger, "writing", bank.skill(1, topic)).state, "with_help")
+        for _ in range(3):  # check myself, same session: not enough on its own
+            r = self._answer(url)
+            self.assertEqual(r.context["phase"], "check")
+        p = services.projection(self.younger, "writing", bank.skill(1, topic))
+        self.assertNotIn(p.state, ("independent", "retained", "transferable"))
+        self.assertEqual((p.clean_correct, p.sessions), (3, 1))
+        self.clock += timedelta(days=1)
+        self.new_session()
+        r = self._answer(url)
+        self.assertTrue(r.context["result"]["just_mastered"])
+        self.assertEqual(services.projection(self.younger, "writing", bank.skill(1, topic)).state, "independent")
+        self.assertTrue(ReviewCard.objects.filter(learner=self.younger, key=bank.card_key(1, topic)).exists())
+        # every check used a new item (fresh family)
+        refs = list(Activity.objects.filter(learner=self.younger, skill=bank.skill(1, topic)).values_list("item_ref", flat=True))
+        self.assertEqual(len(refs), len(set(refs)))
+
+    def test_wrong_check_answer_restarts_the_run(self):
+        from .banks import BANKS
+        from .views.practice import practice_url
+        bank = BANKS["drill"]
+        topic = bank.topics(1)[1]
+        url = practice_url("drill", 1, topic, start="1")
+        self.new_session()
+        for _ in range(3):
+            self._answer(url)
+        self._answer(url)
+        self._answer(url, correct=False)
+        self.assertEqual(services.projection(self.younger, "writing", bank.skill(1, topic)).clean_correct, 0)
+
+    def test_level_up_when_every_unit_of_the_grade_is_complete(self):
+        from . import curriculum_progress as cp
+        self.younger.arabic_level = 1
+        self.younger.save()
+        m = cp.academy_map(self.younger, "arabic")
+        with mock.patch.object(cp.Records, "state", return_value="done"), \
+             mock.patch.object(cp.Records, "topic_state", return_value="done"):
+            m = cp.academy_map(self.younger, "arabic")
+            self.assertEqual(cp.maybe_promote(self.younger, "arabic", m), 2)
+        self.younger.refresh_from_db()
+        self.assertEqual(self.younger.arabic_level, 2)
+
+    def test_no_level_up_while_units_are_unfinished(self):
+        from . import curriculum_progress as cp
+        self.assertIsNone(cp.maybe_promote(self.younger, "reading"))
+        self.younger.refresh_from_db()
+        self.assertEqual(self.younger.reading_band, "A")

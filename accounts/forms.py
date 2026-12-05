@@ -14,7 +14,7 @@ class LearnerForm(forms.ModelForm):
         widgets = {"goals": forms.Textarea(attrs={"rows": 2}),
                    "board_theme": forms.Select(choices=[("classic", "Classic"), ("ocean", "Ocean"), ("petra", "Petra rose"), ("forest", "Forest")])}
         labels = {"math_band": "Maths starting band", "reading_band": "Reading starting band",
-                  "arabic_level": "Arabic starting level (1-4)", "show_harakat": "Show Arabic diacritics (harakat)",
+                  "arabic_level": "Arabic starting level (1-6, one per school grade)", "show_harakat": "Show Arabic diacritics (harakat)",
                   "chess_coach": "Chess coach on during practice games"}
 
 

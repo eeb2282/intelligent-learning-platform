@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }}: curriculum{% endblock %}
+{% block content %}
+<header class="cur-head">
+  <p class="crumbs"><a href="{% url a.url %}">{{ a.icon }} {{ a.title }}</a></p>
+  <h1>Your learning map</h1>
+  <p class="muted">Every unit from {{ grade_word }} 1 to {{ grade_word }} 6. Ticks show what you've finished. You can open any unit.</p>
+</header>
+
+{% if promoted %}<section class="card mastered-banner"><h2>🚀 Level up! Welcome to {{ grade_word }} {{ promoted }}.</h2><p>You finished every unit of the last one. Your new units are below.</p></section>{% endif %}
+{% if map.next %}
+<section class="card next-unit">
+  <p class="small muted">Next up</p>
+  <h2>{{ map.next.unit.title }}</h2>
+  <p>{{ map.next.unit.summary }}</p>
+  <a class="btn primary" href="{{ map.next_url }}">{% if map.next.done %}Carry on{% else %}Start{% endif %}</a>
+</section>
+{% endif %}
+
+{% for g in map.grades %}
+<details class="grade-block"{% if g.grade == map.start or g.grade == map.next.unit.grade %} open{% endif %}>
+  <summary>
+    <span class="grade-name">{{ grade_word }} {{ g.grade }}{% for k, v in stage_names.items %}{% if k == g.grade %}: {{ v }}{% endif %}{% endfor %}</span>
+    <progress max="100" value="{{ g.pct }}" aria-label="{{ grade_word }} {{ g.grade }} progress">{{ g.pct }}%</progress>
+    <span class="small muted">{{ g.pct }}%</span>
+  </summary>
+  <div class="unit-list">
+  {% for row in g.units %}
+    <article class="unit-card{% if row.complete %} complete{% endif %}{% if row == map.next %} is-next{% endif %}"{% if rtl %} dir="rtl" lang="ar"{% endif %}>
+      <p class="unit-strand">{{ row.unit.strand }}</p>
+      <h3>{{ row.unit.title }}</h3>
+      {% if row.unit.title_en %}<p class="small muted" dir="ltr" lang="en">{{ row.unit.title_en }}</p>{% endif %}
+      {% if row.unit.summary %}<p class="small"{% if rtl %} dir="ltr" lang="en"{% endif %}>{{ row.unit.summary }}</p>{% endif %}
+      <ol class="steps-list">
+        {% for s in row.steps %}
+        <li class="step-{{ s.state }}">
+          <span class="step-icon" aria-hidden="true">{% if s.state == "done" %}✓{% elif s.state == "started" %}◐{% else %}○{% endif %}</span>
+          <a href="{{ s.url }}">{% if s.kind == "topic" %}{{ s.label }} <span class="small muted" dir="ltr" lang="en">· master it</span>{% elif s.bulk %}{{ s.total }} {% if rtl and s.names.1 %}{{ s.names.1 }}{% else %}{{ s.names.0 }}{% endif %}{% if s.done %} <span class="small muted" dir="ltr">({{ s.done }}/{{ s.total }})</span>{% endif %}{% else %}{{ s.label }}{% endif %}</a>
+          <span class="sr">{{ s.state }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      <progress max="{{ row.total }}" value="{{ row.done }}" aria-label="Unit progress">{{ row.pct }}%</progress>
+    </article>
+  {% endfor %}
+  </div>
+</details>
+{% empty %}
+<p class="card">The curriculum for this academy is being prepared.</p>
+{% endfor %}
+{% endblock %}

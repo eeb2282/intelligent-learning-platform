@@ -1,0 +1,41 @@
+{% extends "learning/arabic/base_ar.html" %}
+{% block title %}{% if is_letter %}{{ x.name }}{% else %}{{ x.title }}{% endif %}{% endblock %}
+{% block content %}
+<p><a href="{% url 'arabic_letters' %}">→ الْحُرُوفُ</a></p>
+{% include "learning/arabic/_nav.html" %}
+<div class="tts card" data-tts>
+  <label class="small">{{ UI.speed }} <input type="range" min="0.5" max="1.2" step="0.1" value="0.7" data-tts-rate></label>
+  <p class="small muted" data-tts-status dir="ltr" hidden></p>
+</div>
+{% if is_letter %}
+<section class="card letter-hero">
+  <button type="button" class="giant-letter" data-say="{{ x.name }}">{{ x.letter }}</button>
+  <h1>{{ x.name }}</h1>
+  {% if x.forms %}<h2>أَشْكَالُ الْحَرْفِ</h2>
+  <div class="forms-row">
+    {% for label, f in x.forms.items %}<div class="form-cell"><span class="form-glyph">{{ f }}</span><span class="small muted">{% if label == "isolated" %}مُنْفَصِلٌ{% elif label == "initial" %}فِي أَوَّلِ الْكَلِمَةِ{% elif label == "medial" %}فِي وَسَطِ الْكَلِمَةِ{% elif label == "final" %}فِي آخِرِ الْكَلِمَةِ{% else %}{{ label }}{% endif %}</span></div>{% endfor %}
+  </div>{% endif %}
+</section>
+<section class="card">
+  <h2>اِسْمَعْ وَاقْرَأْ</h2>
+  <div class="say-row">{% for h in x.harakat %}<button type="button" class="say-btn" data-say="{{ h }}">{{ h }}</button>{% endfor %}</div>
+  {% if x.long %}<div class="say-row">{% for h in x.long %}<button type="button" class="say-btn" data-say="{{ h }}">{{ h }}</button>{% endfor %}</div>{% endif %}
+</section>
+{% else %}
+<section class="card letter-hero">
+  <h1>{{ x.title }}</h1>
+  {% if x.explain %}<p class="lead">{{ x.explain }}</p>{% endif %}
+</section>
+{% endif %}
+{% if x.words or x.examples %}
+<section class="card">
+  <h2>كَلِمَاتٌ</h2>
+  <div class="say-row">{% for w in x.words|default:x.examples %}<button type="button" class="say-btn word" data-say="{{ w }}">{{ w }}</button>{% endfor %}</div>
+</section>
+{% endif %}
+<nav class="pager">
+  {% if prev_id %}<a class="btn" href="{% url 'arabic_letter' prev_id %}">→ السَّابِقُ</a>{% endif %}
+  {% if practice_url %}<a class="btn primary" href="{{ practice_url }}">تَدَرَّبْ</a>{% endif %}
+  {% if next_id %}<a class="btn" href="{% url 'arabic_letter' next_id %}">التَّالِي ←</a>{% endif %}
+</nav>
+{% endblock %}

@@ -107,7 +107,15 @@ def dashboard(request, lid):
     writing = WritingSubmission.objects.filter(learner=learner).prefetch_related("revisions").order_by("-created_at")[:10]
     games = ChessGame.objects.filter(learner=learner).order_by("-created_at")[:10]
     recent = services.Attempt.objects.filter(learner=learner).order_by("-created_at")[:25]
+    from learning.curriculum_progress import academy_map
+    curriculum_rows = []
+    for key in services.SUBJECT_ORDER:
+        m = academy_map(learner, key)
+        curriculum_rows.append({"key": key, "a": ACADEMIES[key], "grades": m["grades"], "next": m["next"],
+                                "started": any(g["done"] for g in m["grades"]),
+                                "word": "Stage" if key == "chess" else "Grade"})
     return render(request, "accounts/dashboard.html", {
+        "curriculum": curriculum_rows,
         "learner": learner, "reports": reports, "placements": placements,
         "review": {"total": cards.count(), "due": len(services.due_cards(learner)), "secure": cards.filter(stage__gte=2).count(),
                    "lapses": sum(cards.values_list("lapses", flat=True))},

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import arabic, chess, core, math, reading, writing
+from .views import arabic, chess, core, curriculum, math, practice, reading, writing
 
 urlpatterns = [
     path("", core.home, name="home"),
@@ -8,6 +8,9 @@ urlpatterns = [
     path("review/", core.review_queue, name="review"),
     path("review/math/<str:code>/<str:mode>/<int:card>/", core.review_math, name="review_math"),
     path("placement/<str:subject>/", core.placement, name="placement"),
+    path("curriculum/<str:academy>/", curriculum.academy, name="curriculum"),
+    path("practice/<str:bank_key>/<int:level>/", practice.practice, name="practice"),
+    path("review/bank/<int:card>/", practice.review_bank, name="review_bank"),
     path("math/", math.home, name="math_home"),
     path("math/<str:code>/", math.lesson, name="math_lesson"),
     path("math/<str:code>/<str:mode>/", math.activity, name="math_activity"),
@@ -15,9 +18,13 @@ urlpatterns = [
     path("reading/<str:pid>/", reading.passage, name="reading_passage"),
     path("writing/", writing.home, name="writing_home"),
     path("writing/submission/<int:sid>/", writing.submission, name="writing_submission"),
+    path("writing/drills/", writing.drill, name="writing_drill"),
+    path("writing/drills/item/", writing.drill_item, name="writing_drill_item"),
     path("writing/<str:lid>/", writing.lesson, name="writing_lesson"),
     path("writing/<str:lid>/independent/", writing.lesson, {"mode": "independent"}, name="writing_independent"),
     path("arabic/", arabic.home, name="arabic_home"),
+    path("arabic/letters/", arabic.letters, name="arabic_letters"),
+    path("arabic/letters/<str:lid>/", arabic.letter, name="arabic_letter"),
     path("arabic/text/<str:tid>/", arabic.text, name="arabic_text"),
     path("arabic/vocab/", arabic.vocab, name="arabic_vocab"),
     path("arabic/grammar/", arabic.grammar, name="arabic_grammar"),

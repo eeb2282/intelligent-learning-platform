@@ -4,14 +4,17 @@
 {% block content %}
 <h1>🌙 {{ UI.academy }}</h1>
 {% include "learning/arabic/_nav.html" %}
-<div class="grid2">
-{% for t in texts %}
-  <article class="card{% if t.level == level %} highlight{% endif %}">
-    <h2><a href="{% url 'arabic_text' t.id %}">{{ t.title }}</a></h2>
-    <p class="small">{{ t.kind }} · الْمُسْتَوَى {{ t.level }}</p>
-  </article>
+{% regroup texts by level as by_level %}
+{% for grp in by_level %}
+<details class="grade-block"{% if grp.grouper == level %} open{% endif %}>
+  <summary><span class="grade-name">الْمُسْتَوَى {{ grp.grouper }}</span>{% if grp.grouper == level %} <span class="tag">مُسْتَوَاكَ</span>{% endif %}</summary>
+  <div class="unit-list">
+  {% for t in grp.list %}
+    <article class="unit-card"><h3><a href="{% url 'arabic_text' t.id %}">{{ t.title }}</a></h3><p class="small">{{ t.kind }}</p></article>
+  {% endfor %}
+  </div>
+</details>
 {% endfor %}
-</div>
 <section class="card"><h2>الْمَهَارَاتُ</h2><ul class="skills">{% for code, label in skills.items %}{% with p=proj|get:code %}<li><span class="state {{ p|state_class }}" dir="ltr">{{ p|kid_label }}</span> {{ label }}</li>{% endwith %}{% endfor %}</ul></section>
 <p class="small muted" dir="ltr">Modern Standard Arabic only. Original texts with full diacritics (automated check passed; awaiting review by a qualified Arabic teacher). Read-to-Me uses your device's own Arabic voice, if it has one.</p>
 {% endblock %}

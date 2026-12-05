@@ -3,6 +3,7 @@
 {% block title %}Chess{% endblock %}
 {% block content %}
 <h1>♞ Chess Academy</h1>
+<div class="academy-tools"><a class="btn primary" href="{% url 'curriculum' 'chess' %}">🗺️ Learning map: six stages</a></div>
 <div class="actions">
   <a class="btn primary big" href="{% url 'chess_play' %}">Play a game</a>
   <a class="btn big" href="{% url 'chess_play' %}?mode=assessment">Test game (no coach)</a>

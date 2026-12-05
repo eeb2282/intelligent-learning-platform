@@ -6,10 +6,10 @@
 <section class="card question">
   <p class="small muted">{{ g.topic }} · {{ gi|add:1 }} / {{ total }}</p>
   <h2 class="prompt">{{ g.q }}</h2>
-  <form method="post">{% csrf_token %}<input type="hidden" name="g" value="{{ gi }}"><input type="hidden" name="try" value="{{ act.tries }}">
+  <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="try" value="{{ act.tries }}">
     <fieldset class="choices" {% if result %}disabled{% endif %}>{% for o in g.options %}<label class="choice{% if result and forloop.counter0 == g.answer %} right{% endif %}{% if result and forloop.counter0 == result.choice and not result.ok %} wrong{% endif %}"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required {% if result and forloop.counter0 == result.choice %}checked{% endif %}> {{ o }}</label>{% endfor %}</fieldset>
     {% if result %}<div role="status" class="feedback fb-{% if result.ok %}correct{% else %}incorrect{% endif %}"><p>{% if result.ok %}{{ UI.correct }}{% else %}لَيْسَتْ هَذِهِ الْإِجَابَةَ.{% endif %} {{ g.explain }}</p></div>
-      {% if next_g is not None %}<a class="btn primary" href="?g={{ next_g }}">التَّالِي</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}
+      {% if next_url %}<a class="btn primary" href="{{ next_url }}">التَّالِي</a>{% else %}{% if done_url %}<a class="btn primary" href="{{ done_url }}">أَحْسَنْتَ! عُدْ إِلَى الْخَرِيطَةِ</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}{% endif %}
     {% else %}<button class="btn primary" type="submit">{{ UI.check }}</button>{% endif %}
   </form>
 </section>

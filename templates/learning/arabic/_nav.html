@@ -1,4 +1,6 @@
 <nav class="ar-tabs" aria-label="{{ UI.academy }}">
+  <a href="{% url 'curriculum' 'arabic' %}">🗺️ خَرِيطَةُ التَّعَلُّمِ</a>
+  <a href="{% url 'arabic_letters' %}">الْحُرُوفُ</a>
   <a href="{% url 'arabic_home' %}">{{ UI.texts }}</a>
   <a href="{% url 'arabic_vocab' %}">{{ UI.vocab }}</a>
   <a href="{% url 'arabic_grammar' %}">{{ UI.grammar }}</a>

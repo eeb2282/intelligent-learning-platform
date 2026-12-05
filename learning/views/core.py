@@ -42,6 +42,12 @@ def _greeting():
     return "Good morning" if h < 12 else ("Good afternoon" if h < 18 else "Good evening")
 
 
+def _next_unit(learner, key):
+    from ..curriculum_progress import academy_map
+    m = academy_map(learner, key)
+    return {"title": m["next"]["unit"]["title"], "url": m["next_url"]} if m["next"] else None
+
+
 @learner_required
 def home(request):
     learner = request.learner
@@ -57,7 +63,8 @@ def home(request):
         cards.append({"key": key, "a": a, "name": SHORT_NAMES[key], "placement": placements.get(key),
                       "total": total, "started": started, "mastered": mastered,
                       "started_len": round(RING * started / total, 1) if total else 0,
-                      "mastered_len": round(RING * mastered / total, 1) if total else 0})
+                      "mastered_len": round(RING * mastered / total, 1) if total else 0,
+                      "next_unit": _next_unit(learner, key)})
     rec = math_views.recommend(learner)
     return render(request, "learning/home.html", {"cards": cards, "due": len(due), "xp": services.xp_total(learner),
                                                   "math_rec": rec, "badges": badges(learner)[:4], "greeting": _greeting()})
@@ -124,6 +131,8 @@ def review_queue(request):
         days = (services.now() - proj.independent_at).days if proj.independent_at else 0
         mode = "delayed" if proj.independent_at and days >= 7 else "review"
         return redirect("review_math", code=code, mode=mode, card=card.pk)
+    if card.key.startswith("bank:"):
+        return redirect("review_bank", card=card.pk)
     if card.key.startswith("chess:puzzle:"):
         return redirect(f"/learn/chess/puzzles/{card.key.split(':')[2]}/?review=1")
     info = _vocab_card(card.key)
@@ -267,7 +276,7 @@ def _choice_items(subject, level):
 
 def _choice_placement(request, learner, p, subject):
     st = p.state
-    levels = ["A", "B", "C"] if subject == "reading" else ["1", "2", "3", "4"]
+    levels = ["A", "B", "C"] if subject == "reading" else ["1", "2", "3", "4", "5", "6"]
     st.setdefault("level", learner.reading_band if subject == "reading" else str(learner.arabic_level))
     st.setdefault("idx", 0)
     st.setdefault("score", 0)

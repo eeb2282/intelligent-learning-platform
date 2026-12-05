@@ -18,18 +18,25 @@ def _passage(pid):
 
 @learner_required
 def home(request):
+    """Passages grouped by grade and unit, with how many questions this learner has answered."""
+    from domain import curriculum
+    from ..curriculum_progress import starting_grade
     learner = request.learner
-    done = {}
-    for a in services.Attempt.objects.filter(learner=learner, subject="reading").values("activity__item_ref", "correct"):
-        pid = a["activity__item_ref"].split(":")[0]
-        done.setdefault(pid, set()).add(a["activity__item_ref"])
-    rows = []
-    for p in reading.PASSAGES:
-        rows.append({"p": p, "answered": len(done.get(p["id"], ())), "total": len(p["questions"]),
-                     "recommended": p["band"] == learner.reading_band})
+    answered = {}
+    for ref in services.Attempt.objects.filter(learner=learner, subject="reading").values_list("activity__item_ref", flat=True):
+        answered.setdefault(ref.split(":")[0], set()).add(ref)
+    by_id = {p["id"]: p for p in reading.PASSAGES}
+    grades = []
+    for grade, units in sorted(curriculum.by_grade("reading").items()):
+        rows = []
+        for u in units:
+            ps = [by_id[r.split(":", 1)[1]] for r in u["refs"] if r.split(":", 1)[1] in by_id]
+            items = [{"p": p, "answered": len(answered.get(p["id"], ())), "total": len(p["questions"])} for p in ps]
+            rows.append({"unit": u, "items": items, "done": sum(1 for x in items if x["answered"] >= x["total"])})
+        grades.append({"grade": grade, "units": rows, "count": sum(len(r["items"]) for r in rows)})
     proj = services.projections(learner, "reading", list(reading.SKILLS))
-    return render(request, "learning/reading/home.html", {"rows": rows, "proj": proj, "skills": reading.SKILLS,
-                                                           "status": reading.STATUS})
+    return render(request, "learning/reading/home.html", {"grades": grades, "open_grade": starting_grade(learner, "reading"),
+                                                           "proj": proj, "skills": reading.SKILLS, "status": reading.STATUS})
 
 
 @learner_required

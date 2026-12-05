@@ -16,6 +16,8 @@ def academy_of(path):
     parts = path.strip("/").split("/")
     if len(parts) >= 2 and parts[0] == "learn" and parts[1] in ACADEMY_KEYS:
         return parts[1]
+    if len(parts) >= 3 and parts[:2] == ["learn", "curriculum"] and parts[2] in ACADEMY_KEYS:
+        return parts[2]
     return "home" if parts[:1] == ["learn"] else "parent"
 
 

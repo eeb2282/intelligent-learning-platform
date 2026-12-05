@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Grammar drill{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'writing_home' %}">✏️ Grammar &amp; Creative Writing</a> <a href="{% url 'curriculum' 'writing' %}">Learning map</a></p>
+<section class="card question narrow">
+  <p class="small muted">{{ d.topic|capfirst }} · {{ i|add:1 }} of {{ total }}</p>
+  <h1 class="prompt">{{ d.prompt }}</h1>
+  <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="try" value="{{ act.tries }}">
+    <fieldset class="choices" {% if result %}disabled{% endif %}><legend class="sr">Choose one</legend>
+    {% for o in d.options %}<label class="choice{% if result and forloop.counter0 == d.answer %} right{% endif %}{% if result and forloop.counter0 == result.choice and not result.ok %} wrong{% endif %}"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required {% if result and forloop.counter0 == result.choice %}checked{% endif %}> {{ o }}</label>{% endfor %}
+    </fieldset>
+    {% if result %}<div role="status" class="feedback fb-{% if result.ok %}correct{% else %}incorrect{% endif %}"><p>{% if result.ok %}Yes!{% else %}Not this time.{% endif %} {{ d.explain }}</p></div>
+      {% if next_url %}<a class="btn primary" href="{{ next_url }}">Next</a>{% else %}<a class="btn primary" href="{{ done_url }}">All done: back to the map</a>{% endif %}
+    {% else %}<button class="btn primary" type="submit">Check</button>{% endif %}
+  </form>
+</section>
+{% endblock %}

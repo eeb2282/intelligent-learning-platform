@@ -3,16 +3,24 @@
 {% block title %}Writing{% endblock %}
 {% block content %}
 <h1>✏️ Grammar &amp; Creative Writing</h1>
+<div class="academy-tools"><a class="btn primary" href="{% url 'curriculum' 'writing' %}">🗺️ Learning map: Grade 1 to 6</a></div>
 <p class="muted">One skill at a time: see a model, write, get one clear next step, and revise.</p>
-<div class="grid2">
-{% for lesson in lessons %}{% with p=proj|get:lesson.id %}
-  <article class="card{% if lesson.band == band %} highlight{% endif %}">
-    <h2><a href="{% url 'writing_lesson' lesson.id %}">{{ lesson.title }}</a></h2>
+<p><a class="btn" href="{% url 'writing_drill' %}">⚡ Quick grammar drills</a></p>
+{% regroup lessons by grade as by_grade %}
+{% for grp in by_grade %}
+<details class="grade-block"{% if grp.grouper == open_grade %} open{% endif %}>
+  <summary><span class="grade-name">Grade {{ grp.grouper }}</span><span class="small muted">{{ grp.list|length }} lessons</span></summary>
+  <div class="unit-list">
+  {% for lesson in grp.list %}{% with p=proj|get:lesson.id %}
+  <article class="unit-card">
+    <h3><a href="{% url 'writing_lesson' lesson.id %}">{{ lesson.title }}</a></h3>
     <p class="small">{{ lesson.goal }}</p>
-    <p class="small"><span class="state {{ p|state_class }}">{{ p|kid_label }}</span>{% if lesson.band == band %} <span class="tag">suggested</span>{% endif %}</p>
-    <p><a class="btn small" href="{% url 'writing_lesson' lesson.id %}">Practise</a> <a class="btn ghost small" href="{% url 'writing_independent' lesson.id %}">New prompt, on my own</a></p>
+    <p class="small"><span class="state {{ p|state_class }}">{{ p|kid_label }}</span></p>
+    <p><a class="btn small" href="{% url 'writing_lesson' lesson.id %}">Practise</a> <a class="btn ghost small" href="{% url 'writing_independent' lesson.id %}">On my own</a></p>
   </article>
-{% endwith %}{% endfor %}
-</div>
+  {% endwith %}{% endfor %}
+  </div>
+</details>
+{% endfor %}
 <p class="small muted">Lessons and models are original examples ({{ status }}). Feedback comes from simple automatic checks; it is not a grade.</p>
 {% endblock %}

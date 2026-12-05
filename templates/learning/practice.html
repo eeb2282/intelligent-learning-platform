@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ topic }}{% endblock %}
+{% block lang %}{% if rtl %}ar{% else %}en{% endif %}{% endblock %}{% block dir %}{% if rtl %}rtl{% else %}ltr{% endif %}{% endblock %}
+{% block bodyclass %}{% if rtl %}arabic{% endif %}{% endblock %}
+{% block content %}
+<p class="crumbs" dir="ltr" lang="en"><a href="{{ back_url }}">🗺️ Learning map</a></p>
+<section class="card narrow practice-card">
+  <p class="practice-topic">{{ bank.level_word }} {{ level }} · {{ topic }}</p>
+  <ol class="phase-steps" dir="ltr" lang="en" aria-label="Steps to master this topic">
+    <li class="{% if phase == 'learn' %}now{% else %}past{% endif %}">Learn</li>
+    <li class="{% if phase == 'practice' %}now{% elif phase == 'learn' %}{% else %}past{% endif %}">Practise</li>
+    <li class="{% if phase == 'check' %}now{% elif phase == 'mastered' or phase == 'review' or phase == 'delayed' %}past{% endif %}">Check myself</li>
+    <li class="{% if phase == 'mastered' or phase == 'review' or phase == 'delayed' %}now{% endif %}">Mastered</li>
+  </ol>
+
+  {% if phase == "learn" %}
+    {% if notes %}
+      <h1>{{ notes.rule }}</h1>
+      <ul class="examples">{% for e in notes.examples %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% else %}
+      <h1>{{ topic }}</h1>
+    {% endif %}
+    <p dir="ltr" lang="en" class="muted">First you'll practise with help. Then "Check myself" uses new questions. Get 3 right in a row, on two different days, and this topic is mastered.</p>
+    <a class="btn primary" href="{{ start_url }}">Start practising</a>
+  {% else %}
+    <p class="small muted" dir="ltr" lang="en">
+      {% if phase == "practice" %}Practice: you'll see why after each answer.
+      {% elif phase == "check" %}Check myself: one try, new questions. {{ proj.clean_correct }} of 3 in a row{% if proj.sessions %} · {{ proj.sessions }} of 2 sessions{% endif %}.
+      {% elif phase == "delayed" or phase == "review" %}Memory check: do you still remember?
+      {% else %}Mastered. Extra practice never hurts.{% endif %}
+    </p>
+    <h1 class="prompt">{{ prompt }}</h1>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="t" value="{{ tid }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="act" value="{{ act.pk }}"><input type="hidden" name="try" value="{{ act.tries }}">{% if card %}<input type="hidden" name="card" value="{{ card.pk }}">{% endif %}
+      <fieldset class="choices" {% if closed %}disabled{% endif %}><legend class="sr">Choose one</legend>
+      {% for o in options %}<label class="choice{% if result and forloop.counter0 == answer %} right{% endif %}{% if result and forloop.counter0 == result.choice and not result.ok %} wrong{% endif %}"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required {% if result and forloop.counter0 == result.choice %}checked{% endif %}> {{ o }}</label>{% endfor %}
+      </fieldset>
+      {% if result %}
+        <div role="status" class="feedback fb-{% if result.ok %}correct{% else %}incorrect{% endif %}"><p>{% if result.ok %}{% if rtl %}أَحْسَنْتَ!{% else %}Yes!{% endif %}{% else %}{% if rtl %}لَيْسَتْ هَذِهِ الْإِجَابَةَ.{% else %}Not this time.{% endif %}{% endif %} {{ explain }}</p></div>
+        {% if result.just_mastered %}<div class="card mastered-banner" dir="ltr" lang="en"><h2>⭐ Topic mastered!</h2><p>It will come back in your Review in about a week, to make sure it sticks.</p></div>{% endif %}
+        {% if card %}<a class="btn primary" href="{% url 'review' %}">Back to Review</a>
+        {% elif next_phase == "mastered" and not result.just_mastered %}<a class="btn primary" href="{{ back_url }}">Back to the map</a> <a class="btn" href="{{ next_url }}">Keep practising</a>
+        {% elif result.just_mastered %}<a class="btn primary" href="{{ back_url }}">Next topic on the map</a>
+        {% else %}<a class="btn primary" href="{{ next_url }}">{% if next_phase == "check" and phase == "practice" %}Ready: check myself{% else %}Next{% endif %}</a>{% endif %}
+        {% if phase == "check" and not result.ok %}<p class="small muted" dir="ltr" lang="en">The run starts again: get 3 new ones right in a row.</p>{% endif %}
+        {% if phase == "check" and result.ok and proj.clean_correct >= 3 and proj.sessions < 2 %}<p class="small" dir="ltr" lang="en">Great run! Come back in another session (another day) for one more check to lock it in.</p>{% endif %}
+      {% else %}
+        <button class="btn primary" type="submit">{% if rtl %}تَحَقَّقْ{% else %}Check{% endif %}</button>
+      {% endif %}
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

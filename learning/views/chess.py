@@ -54,8 +54,26 @@ def puzzle(request, kind, cid):
         raise Http404
     item = _item_or_404(kind, cid)
     review = request.GET.get("review") == "1"
+    next_url, next_label = None, "Back to chess"
+    from domain import curriculum
+    ref = f"{'lesson' if kind == 'lessons' else 'puzzle'}:{cid}"
+    uid = request.GET.get("unit", "")
+    try:
+        u = curriculum.unit("chess", uid) if uid else curriculum.unit_for_ref("chess", ref)
+    except KeyError:
+        u = None
+    if u and ref in u["refs"] and not review:
+        from django.urls import reverse
+        i = u["refs"].index(ref)
+        if i + 1 < len(u["refs"]):
+            k, _, nid = u["refs"][i + 1].partition(":")
+            next_url = reverse("chess_puzzle", args=["lessons" if k == "lesson" else "puzzles", nid]) + f"?unit={u['id']}"
+            next_label = "Next"
+        else:
+            next_url, next_label = reverse("curriculum", args=["chess"]), "Unit done: back to the map"
     return render(request, "learning/chess/puzzle.html", {"item": item, "public": chess_public(item), "kind": kind, "review": review,
-                                                           "theme": request.learner.board_theme})
+                                                           "theme": request.learner.board_theme, "unit": u,
+                                                           "next_url": next_url, "next_label": next_label})
 
 
 @learner_required

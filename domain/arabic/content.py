@@ -308,3 +308,7 @@ def get_text(tid):
         if t["id"] == tid:
             return t
     raise KeyError(tid)
+
+# Letters-and-sounds data and harakat lessons (filled from language_ext when merged).
+LETTERS = []
+HARAKAT_LESSONS = []

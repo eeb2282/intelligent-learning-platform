@@ -1,0 +1,16 @@
+{% extends "learning/arabic/base_ar.html" %}
+{% block title %}الحروف{% endblock %}
+{% block content %}
+<h1>الْحُرُوفُ وَالْحَرَكَاتُ</h1>
+{% include "learning/arabic/_nav.html" %}
+<p class="small muted" dir="ltr" lang="en">Tap a letter to see its shapes, hear its sounds with each vowel mark, and practise with words.</p>
+<div class="letter-grid">
+{% for x in letters %}<a class="letter-tile{% if x.id in seen %} seen{% endif %}" href="{% url 'arabic_letter' x.id %}"><span class="big-letter">{{ x.letter }}</span><span class="small">{{ x.name }}</span></a>{% endfor %}
+</div>
+{% if lessons %}
+<h2>الْحَرَكَاتُ وَالْعَلَامَاتُ</h2>
+<div class="grid2">
+{% for h in lessons %}<a class="card letter-lesson{% if h.id in seen %} seen{% endif %}" href="{% url 'arabic_letter' h.id %}"><strong>{{ h.title }}</strong>{% if h.examples %}<span class="small">{{ h.examples|join:"، " }}</span>{% endif %}</a>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

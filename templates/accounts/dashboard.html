@@ -25,6 +25,18 @@
 </section>
 
 <section class="card">
+  <h2>Curriculum position (Grade 1 to 6)</h2>
+  <p class="small muted">Activities completed in each grade, and the next unfinished unit from the starting grade. Completion is not a grade level or a test score.</p>
+  <table class="tbl"><thead><tr><th>Academy</th><th>Progress by grade</th><th>Next unit</th></tr></thead><tbody>
+  {% for c in curriculum %}
+    <tr><td>{{ c.a.icon }} {{ c.a.title }}</td>
+      <td class="small">{% for g in c.grades %}{% if g.done %}<span class="grade-pill">{{ c.word }} {{ g.grade }}: {{ g.done }} of {{ g.total }} activities</span>{% endif %}{% endfor %}{% if not c.started %}Not started{% endif %}</td>
+      <td class="small"{% if c.a.rtl %} dir="rtl" lang="ar"{% endif %}>{% if c.next %}{{ c.next.unit.title }}{% else %}-{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+
+<section class="card">
   <h2>Starting points (placement)</h2>
   <table class="tbl"><thead><tr><th>Subject</th><th>Status</th><th>Starting level</th><th>Coverage</th></tr></thead><tbody>
   {% for r in reports %}{% with pl=placements|get:r.key %}

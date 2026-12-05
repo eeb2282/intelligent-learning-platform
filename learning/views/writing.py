@@ -25,7 +25,9 @@ def home(request):
     learner = request.learner
     proj = services.projections(learner, "writing", [lesson["id"] for lesson in writing.LESSONS])
     band = "A" if learner.age < 8 else ("B" if learner.age < 11 else "C")
-    return render(request, "learning/writing/home.html", {"lessons": writing.LESSONS, "proj": proj, "band": band,
+    lessons = sorted(writing.LESSONS, key=lambda lesson: (lesson.get("grade", 1), int(lesson["id"][1:])))
+    from ..curriculum_progress import starting_grade
+    return render(request, "learning/writing/home.html", {"lessons": lessons, "open_grade": starting_grade(learner, "writing"), "proj": proj, "band": band,
                                                            "status": writing.STATUS})
 
 
@@ -104,3 +106,70 @@ def submission(request, sid):
         "hints": lesson["hints"][:sub.hints_used], "more_hints": sub.mode == "practice" and sub.hints_used < len(lesson["hints"]),
         "can_model": sub.mode == "practice" and len(revisions) >= 2, "can_revise": sub.mode == "practice" and len(revisions) < MAX_REVISIONS,
         "labels": writing.LABELS})
+
+
+@learner_required
+def drill(request):
+    """Grammar topics by grade, each practised to mastery (learning/views/practice.py)."""
+    from ..banks import BANKS
+    from ..curriculum_progress import starting_grade
+    from .practice import practice_url
+    learner = request.learner
+    bank = BANKS["drill"]
+    grades = []
+    for g in range(1, 7):
+        rows = []
+        for topic in bank.topics(g):
+            p = services.projection(learner, "writing", bank.skill(g, topic))
+            rows.append({"topic": topic, "proj": p, "count": len(bank.pool(g, topic)), "url": practice_url("drill", g, topic)})
+        if rows:
+            grades.append({"grade": g, "topics": rows})
+    return render(request, "learning/topics.html", {"grades": grades, "open_grade": starting_grade(learner, "writing"),
+                                                     "title": "Grammar topics", "grade_word": "Grade", "rtl": False,
+                                                     "back": ("writing_home", "✏️ Grammar & Creative Writing")})
+
+
+@learner_required
+def drill_item(request):
+    """One warm-up drill (from a topic too small to practise to mastery), in unit order."""
+    from urllib.parse import urlencode
+    from django.urls import reverse
+    from domain.writing import drills
+    from ..curriculum_progress import unit_sequence
+    learner = request.learner
+    data = request.POST if request.method == "POST" else request.GET
+    by_id = {d["id"]: d for d in drills.DRILLS}
+    uid = data.get("unit", "")
+    ids = [i for i in unit_sequence("writing", uid, "drill") if i in by_id] if uid else []
+    cur = data.get("id")
+    if cur not in by_id:
+        raise Http404
+    if cur not in ids:
+        ids, uid = [cur], ""
+    i = ids.index(cur)
+    d = by_id[cur]
+    act = Activity.objects.filter(learner=learner, subject="writing", item_ref=f"D:{cur}").order_by("-created_at").first()
+    if act is None:
+        act = services.start_activity(learner, "writing", "grammar_warmup", "practice", f"D:{cur}", f"D:{cur}",
+                                      learning_session_id(request), writing.CONTENT_VERSION)
+    if request.method == "POST" and act.closed_at is None:
+        try:
+            choice = int(request.POST.get("choice", ""))
+        except ValueError:
+            choice = -1
+        if 0 <= choice < len(d["options"]):
+            ok = choice == d["answer"]
+            services.record_attempt(act, {"choice": choice}, "correct" if ok else "incorrect", ok,
+                                    key=f"{act.id}:{request.POST.get('try', act.tries)}", close=True)
+        act.refresh_from_db()
+    result = None
+    if act.closed_at is not None:
+        last = act.attempts.order_by("-created_at").first()
+        if last:
+            result = {"ok": last.correct, "choice": last.response.get("choice")}
+    next_url = None
+    if i + 1 < len(ids):
+        next_url = reverse("writing_drill_item") + "?" + urlencode({"unit": uid, "id": ids[i + 1]})
+    done_url = reverse("curriculum", args=["writing"])
+    return render(request, "learning/writing/drill.html", {"d": d, "i": i, "total": len(ids), "unit": uid, "act": act,
+                                                            "result": result, "next_url": next_url, "done_url": done_url})

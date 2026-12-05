@@ -70,8 +70,18 @@ def home(request):
 
 
 def recommend(learner, proj=None):
-    """Next skill: first not-yet-independent skill whose prerequisites are met, starting at the learner's band."""
+    """Next skill: the first not-yet-independent skill with prerequisites met, following the curriculum from the
+    learner's starting grade (falls back to band order if the curriculum is unavailable)."""
     proj = proj or _status_for(learner)
+    from domain import curriculum
+    from ..curriculum_progress import starting_grade
+    start_grade = starting_grade(learner, "math")
+    units = curriculum.units("math")
+    for u in [u for u in units if u["grade"] >= start_grade] + [u for u in units if u["grade"] < start_grade]:
+        for code in curriculum.refs_of_kind(u, "skill"):
+            s = dmath.SKILLS.get(code)
+            if s and proj[code].state not in MASTERED and _ready(s, proj, learner):
+                return s
     order = list(dmath.BANDS)
     start = order.index(learner.math_band) if learner.math_band in order else 0
     for band in order[start:] + order[:start]:
