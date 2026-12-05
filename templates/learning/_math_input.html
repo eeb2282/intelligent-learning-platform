@@ -13,6 +13,6 @@
       <button type="button" class="btn ghost small" data-path-clear>Clear jumps</button>
     {% endif %}
     <label>Answer <input class="answer" name="answer" inputmode="decimal" autocomplete="off" required autofocus value="{{ prev.answer|default:'' }}"></label>
-    <p class="small muted">You can type whole numbers, fractions like 3/4, mixed numbers like 1 1/2, or decimals like 0.5.</p>
+    {% if skill.band != "early" %}<p class="small muted">You can type whole numbers, fractions like 3/4, mixed numbers like 1 1/2, or decimals like 0.5.</p>{% endif %}
   {% endif %}
 {% endif %}
