@@ -1,6 +1,6 @@
 import unittest
 import domain  # noqa: F401
-from domain.reading import PASSAGES, SKILLS, sentences, check
+from domain.reading import PASSAGES, SKILLS, sentences, check, get
 
 
 class ReadingContent(unittest.TestCase):
@@ -28,7 +28,7 @@ class ReadingContent(unittest.TestCase):
                 self.assertEqual(r.status, "correct", q["id"])
 
     def test_wrong_answer_returns_to_paragraph_then_explains(self):
-        p = PASSAGES[2]; q = p["questions"][0]
+        p = get("B1"); q = p["questions"][0]
         wrong = (q["answer"] + 1) % len(q["options"])
         r1 = check(p, q, wrong, q["evidence"], tries_so_far=0)
         self.assertEqual(r1.status, "incorrect")
@@ -38,23 +38,23 @@ class ReadingContent(unittest.TestCase):
         self.assertTrue(r2.show_explanation)
 
     def test_right_answer_wrong_evidence_is_partial(self):
-        p = PASSAGES[2]; q = p["questions"][2]
+        p = get("B1"); q = p["questions"][2]
         n = len(sentences(p))
         far = [i for i in range(n) if i not in q["evidence"]][:2]
         r = check(p, q, q["answer"], far)
         self.assertEqual(r.status, "partial")
 
     def test_evidence_required_in_bands_b_c(self):
-        p = PASSAGES[2]; q = p["questions"][1]
+        p = get("B1"); q = p["questions"][1]
         self.assertEqual(check(p, q, q["answer"], []).status, "invalid")
 
     def test_independent_mode_single_try(self):
-        p = PASSAGES[3]; q = p["questions"][0]
+        p = get("B2"); q = p["questions"][0]
         r = check(p, q, (q["answer"] + 1) % 3, q["evidence"], mode="transfer")
         self.assertTrue(r.show_explanation)
 
     def test_bad_input(self):
-        p = PASSAGES[0]; q = p["questions"][0]
+        p = get("A1"); q = p["questions"][0]
         self.assertEqual(check(p, q, "x").status, "invalid")
         self.assertEqual(check(p, q, 9).status, "invalid")
         self.assertEqual(check(p, q, 0, [999]).status, "invalid")

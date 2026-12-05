@@ -37,6 +37,18 @@ def dots(count):
     return _svg(250, 20 + rows * 44, "".join(parts), "Stars to count")
 
 
+def tenframe(filled):
+    s = 46
+    parts = []
+    for i in range(10):
+        r, c = divmod(i, 5)
+        x, y = 8 + c * s, 8 + r * s
+        parts.append(f'<rect x="{x}" y="{y}" width="{s}" height="{s}" class="tf-cell"/>')
+        if i < filled:
+            parts.append(f'<circle cx="{x + s / 2}" cy="{y + s / 2}" r="15" class="tf-dot"/>')
+    return _svg(16 + 5 * s, 16 + 2 * s, "".join(parts), f"Ten-frame with {filled} filled")
+
+
 def array(rows, cols):
     s = 22
     parts = [f'<circle cx="{15 + c * s}" cy="{15 + r * s}" r="8" class="arr-dot"/>' for r in range(rows) for c in range(cols)]
@@ -98,6 +110,8 @@ def render(visual, interactive=False):
         return numberline(visual.get("min", 0), visual.get("max", 20), visual.get("mark", ()), interactive)
     if t == "dots":
         return dots(visual["count"])
+    if t == "tenframe":
+        return tenframe(visual["filled"])
     if t == "array":
         return array(visual["rows"], visual["cols"])
     if t == "fraction_bars":

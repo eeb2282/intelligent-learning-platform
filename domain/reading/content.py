@@ -73,6 +73,20 @@ PASSAGES = [
           "Every part tells us about bees: their home, their food and how they help flowers.", need_evidence=False),
     ], glossary=(("nectar", "a sweet juice inside flowers"), ("pollen", "a yellow powder that flowers need to make seeds"))),
 
+    P("A3", "Where Is the Red Shoe?", "A", "fiction", "home", "practice", [
+        ["Max had one red shoe.", "He looked under his bed.", "The shoe was not there."],
+        ["He looked in the garden.", "His dog Bingo was lying on the grass.", "Bingo had the red shoe in his mouth!"],
+        ["Max laughed and gave Bingo a hug."],
+    ], [
+        Q("A3q1", "literal", "Where did Max look first?", ["In the garden", "Under his bed", "In the car"], 1, [1],
+          "Max looked under his bed first.", need_evidence=False),
+        Q("A3q2", "literal", "Who had the red shoe?", ["Bingo the dog", "Max's sister", "A bird"], 0, [5],
+          "Bingo had the red shoe in his mouth.", need_evidence=False),
+        Q("A3q3", "sequence", "What did Max find in the garden?", ["A ball", "His dog with the shoe", "Nothing"], 1, [4, 5],
+          "In the garden, he found Bingo with the shoe.", need_evidence=False),
+        Q("A3q4", "inference", "How did Max feel at the end?", ["Happy", "Angry", "Scared"], 0, [6],
+          "Max laughed and hugged Bingo, so he felt happy.", need_evidence=False),
+    ], glossary=(("lying", "resting flat on something"),)),
     # ------------------------------------------------------------------ Band B
     P("B1", "The Case of the Missing Map", "B", "fiction", "mystery", "practice", [
         ["On Monday morning, Ms. Haddad unrolled the class's giant treasure map, but the corner with the X was gone.",
@@ -127,6 +141,26 @@ PASSAGES = [
           "'In other words' restates the previous idea more simply."),
     ], glossary=(("pressure", "a strong pushing force"), ("chamber", "an enclosed space"))),
 
+    P("B3", "How Camels Survive the Desert", "B", "informational", "animals", "practice", [
+        ["Camels can live in deserts where few other large animals survive.", "Their bodies have several clever features."],
+        ["First, a camel's hump stores fat, not water.", "When food is scarce, the camel's body uses this fat for energy."],
+        ["Second, camels can go for days without drinking.", "When they do find water, they can drink a very large amount in a short time."],
+        ["In addition, long eyelashes and nostrils that can close help protect them from blowing sand.",
+         "As a result, people have used camels for thousands of years to carry people and goods across deserts."],
+    ], [
+        Q("B3q1", "literal", "What does a camel's hump store?", ["Water", "Fat", "Sand"], 1, [2],
+          "The text says the hump stores fat, not water."),
+        Q("B3q2", "vocabulary", "In paragraph 2, what does 'scarce' most nearly mean?", ["Hard to find", "Delicious", "Enormous"], 0, [3],
+          "When food is scarce, there isn't much of it, so the camel uses stored fat."),
+        Q("B3q3", "transition", "Which transition introduces one more feature?", ["As a result", "In addition", "When"], 1, [6],
+          "'In addition' adds another point to the list."),
+        Q("B3q4", "cause_effect", "Because of these features, what have people done for thousands of years?",
+          ["Kept camels as pets", "Used camels to carry people and goods across deserts", "Moved camels to forests"], 1, [7],
+          "'As a result' links the features to how people have used camels."),
+        Q("B3q5", "main_idea", "What is the main idea of the text?",
+          ["Deserts are very hot", "Camels have features that help them survive in deserts", "Camels drink only once a year"], 1, [0, 1],
+          "The first paragraph states it, and the others give the features."),
+    ], glossary=(("scarce", "hard to find; not enough of it"), ("nostrils", "the two openings of the nose"))),
     # ------------------------------------------------------------------ Band C
     P("C1", "The Engineer Who Wrote Instructions", "C", "informational", "history", "practice", [
         ["In the twelfth century, an engineer known as al-Jazari worked for the Artuqid rulers in the city of Diyarbakır.",
@@ -188,6 +222,30 @@ PASSAGES = [
           ["Relieved and pleased", "Angry", "Worried about the next storm"], 0, [11],
           "She is grinning and only has to watch the storm, which shows relief and pride."),
     ], glossary=(("approaching", "coming closer"), ("hinge", "the joint that lets something open and close"))),
+    P("C3", "The Rope Bridge", "C", "fiction", "community", "practice", [
+        ["When the flood washed away the footbridge, the two villages on either side of the river stopped speaking to each other.",
+         "Each blamed the other for not repairing it sooner."],
+        ["Hala, who was twelve, thought the argument was as pointless as shouting at the rain.",
+         "Every afternoon she watched her cousin Tariq across the water, waving like a lighthouse with no ship to guide."],
+        ["One morning she tied a message to a stone and threw it across: 'Rope. Noon. Bring friends.'",
+         "At noon, children appeared on both banks carrying every piece of rope they could find."],
+        ["By evening, a narrow rope bridge swayed above the river.", "The adults, embarrassed, stopped arguing and began to help.",
+         "Hala realised that sometimes the smallest voices build the strongest bridges."],
+    ], [
+        Q("C3q1", "vocabulary", "In paragraph 2, what does 'pointless' mean?", ["Having no useful purpose", "Very sharp", "Very loud"], 0, [2],
+          "Shouting at the rain achieves nothing, so 'pointless' means useless."),
+        Q("C3q2", "figurative", "'Waving like a lighthouse with no ship to guide' suggests that Tariq was...",
+          ["signalling hopefully but getting no response", "working at a lighthouse", "lost at sea"], 0, [3],
+          "A lighthouse with no ship keeps shining with no one to answer, just like Tariq waving across the river."),
+        Q("C3q3", "character", "Which word best describes Hala?", ["Resourceful", "Lazy", "Angry"], 0, [4, 5],
+          "She found a clever way to get everyone working together."),
+        Q("C3q4", "cause_effect", "Why did the adults stop arguing?",
+          ["The children's bridge made them feel embarrassed", "The flood came back", "Tariq told them to"], 0, [6, 7],
+          "Seeing the children build a bridge made the adults embarrassed, so they joined in."),
+        Q("C3q5", "inference", "What is the main message (theme) of the story?",
+          ["Working together can solve problems that arguing cannot", "Rivers are dangerous", "Rope is stronger than wood"], 0, [8],
+          "The last sentence states the idea: small voices working together build strong bridges."),
+    ], glossary=(("pointless", "having no useful purpose"), ("embarrassed", "feeling uncomfortable because of something you did"))),
 ]
 
 

@@ -133,6 +133,44 @@
    "side": "w"
   },
   {
+   "id": "L9",
+   "title": "The pawn",
+   "text": "Pawns move straight forward one square (two squares on their first move), but they capture one square diagonally forward.",
+   "task": "Capture the black pawn with your pawn.",
+   "fen": "4k3/8/8/8/3p4/4P3/8/4K3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "d4"
+   ],
+   "piece": "p",
+   "accept": [
+    "e3d4"
+   ],
+   "solution_san": [
+    "exd4"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "L10",
+   "title": "The king",
+   "text": "The king moves one square in any direction. It may never move onto a square where it would be in check.",
+   "task": "Use your king to capture the knight.",
+   "fen": "4k3/7p/8/8/8/8/3n4/4K3 w - - 0 1",
+   "goal": "reach",
+   "targets": [
+    "d2"
+   ],
+   "piece": "k",
+   "accept": [
+    "e1d2"
+   ],
+   "solution_san": [
+    "Kxd2"
+   ],
+   "side": "w"
+  },
+  {
    "id": "L8",
    "title": "Checkmate",
    "text": "Checkmate means the king is attacked and has no way to escape. That ends the game.",
@@ -339,6 +377,99 @@
     "Rb1+"
    ],
    "side": "w"
+  },
+  {
+   "id": "P12",
+   "title": "Queen and king team",
+   "motif": "king_queen_mate",
+   "level": 1,
+   "fen": "k7/2K5/8/8/8/8/8/1Q6 w - - 0 1",
+   "goal": "mate1",
+   "hint": "Your king already guards the squares next to the enemy king. Which queen check finishes it?",
+   "explain": "Several queen checks work here because your king covers every escape square. The key idea: queen gives check, king takes away the exits.",
+   "accept": [
+    "b1a2",
+    "b1b7",
+    "b1b8",
+    "b1a1"
+   ],
+   "solution_san": [
+    "Qa2#",
+    "Qb7#",
+    "Qb8#",
+    "Qa1#"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P13",
+   "title": "Check and win",
+   "motif": "fork",
+   "level": 2,
+   "fen": "4k3/8/8/8/8/1r6/8/Q3K3 w - - 0 1",
+   "goal": "win",
+   "hint": "Find a queen check that also attacks the rook.",
+   "explain": "Qa4+ checks the king and attacks the rook at the same time. Blocking with the rook only loses it.",
+   "accept": [
+    "a1a4"
+   ],
+   "solution_san": [
+    "Qa4+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P14",
+   "title": "Rooks on the march",
+   "motif": "two_rooks",
+   "level": 1,
+   "fen": "6k1/8/8/8/8/r7/1r6/6K1 b - - 0 1",
+   "goal": "mate1",
+   "hint": "One rook already stops the king moving up.",
+   "explain": "The rook on b2 guards the second rank, so a check on the first rank is mate.",
+   "accept": [
+    "a3a1"
+   ],
+   "solution_san": [
+    "Ra1#"
+   ],
+   "side": "b"
+  },
+  {
+   "id": "P15",
+   "title": "Pawn fork with check",
+   "motif": "fork",
+   "level": 2,
+   "fen": "8/8/8/3k1r2/8/3PP1K1/8/8 w - - 0 1",
+   "goal": "win",
+   "hint": "A pawn can check the king and attack another piece at the same time.",
+   "explain": "e3-e4 checks the king and attacks the rook. The king must move (it can't take the pawn, which is protected), so the rook is lost.",
+   "accept": [
+    "e3e4"
+   ],
+   "solution_san": [
+    "e4+"
+   ],
+   "side": "w"
+  },
+  {
+   "id": "P16",
+   "title": "Spot the free piece",
+   "motif": "hanging_piece",
+   "level": 1,
+   "fen": "3qk3/8/8/8/3N4/8/8/4K3 b - - 0 1",
+   "goal": "win",
+   "hint": "Look straight down the file from your queen.",
+   "explain": "The knight on d4 has no defenders. Take it straight away (Qxd4), or first give check with Qh4+, which attacks the king and the knight together.",
+   "accept": [
+    "d8d4",
+    "d8h4"
+   ],
+   "solution_san": [
+    "Qxd4",
+    "Qh4+"
+   ],
+   "side": "b"
   }
  ]
 }

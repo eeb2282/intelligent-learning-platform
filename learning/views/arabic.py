@@ -22,7 +22,7 @@ def home(request):
     learner = request.learner
     from ..catalog import ARABIC_SKILLS
     proj = services.projections(learner, "arabic", list(ARABIC_SKILLS))
-    return render(request, "learning/arabic/home.html", _ctx(learner, texts=arabic.TEXTS, proj=proj, skills=ARABIC_SKILLS,
+    return render(request, "learning/arabic/home.html", _ctx(learner, texts=sorted(arabic.TEXTS, key=lambda t: (t["level"], t["id"])), proj=proj, skills=ARABIC_SKILLS,
                                                              level=learner.arabic_level))
 
 
@@ -148,6 +148,7 @@ def order(request):
         act.refresh_from_db()
     return render(request, "learning/arabic/order.html", _ctx(learner, item=item, oi=oi, act=act, result=result,
                                                               closed=act.closed_at is not None,
+                                                              total=len(arabic.WORD_ORDER),
                                                               next_o=oi + 1 if oi + 1 < len(arabic.WORD_ORDER) else None))
 
 

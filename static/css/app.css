@@ -89,6 +89,7 @@ input.answer { font-size: 1.4rem; width: 9em; }
 .nl-hit { fill: transparent; cursor: pointer; } .nl-hit:hover, .nl-hit:focus { fill: rgba(36,83,214,.15); }
 .nl-hit.on { fill: rgba(36,83,214,.35); }
 .nl-jump { fill: none; stroke: #e2541b; stroke-width: 2.5; }
+.tf-cell { fill: #fff; stroke: #333; stroke-width: 2; } .tf-dot { fill: #e2541b; }
 .dot-star { font-size: 30px; fill: #f2a900; } .arr-dot { fill: #2453d6; }
 .fb-on { fill: #f7b733; stroke: #333; } .fb-off { fill: #fff; stroke: #333; } .fb-lab { font: 16px var(--font); }
 .bm-box { fill: #dfe9ff; stroke: #2453d6; stroke-width: 2; } .bm-lab { font: 15px var(--font); }

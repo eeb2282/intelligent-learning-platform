@@ -100,6 +100,11 @@ MISCONCEPTIONS = {
     "STOPPED_EARLY": ("Good first step! You still need to undo the multiplication by dividing.", "ALG2"),
     "PERIMETER_NOT_AREA": ("That's the distance around (perimeter). Area counts the squares inside: length × width.", "AREA"),
     "AREA_NOT_PERIMETER": ("That's the area. Perimeter is the distance all the way around: add all four sides.", "AREA"),
+    "BOND_ADDED": ("You added the two numbers. The question asks how many MORE are needed to make 10.", "NB10"),
+    "KEPT_DENOMINATOR": ("When multiplying fractions, multiply the bottoms too, not just the tops.", "FR_MUL"),
+    "ADDED_FRACTIONS": ("That's the answer for adding. 'Of' and '×' mean multiply: tops times tops, bottoms times bottoms.", "FR_MUL"),
+    "LEFT_TO_RIGHT": ("You worked from left to right. Multiplication and division come before addition and subtraction.", "ORD_OPS"),
+    "IGNORED_BRACKETS": ("Brackets come first: work out what's inside them before anything else.", "ORD_OPS"),
     "UNKNOWN_ERROR": ("Not quite. Have another look, or use a hint.", None),
 }
 
@@ -494,6 +499,68 @@ def _area(item_id, mode, rng):
                 visual={"type": "rectangle", "l": l, "w": w}, hints=hints, solution=sol)
 
 
+def _nb10(item_id, mode, rng):
+    a = rng.randint(1, 9)
+    ans = 10 - a
+    prompt = (f"You have {a} stickers. How many more do you need to make 10?" if mode == "transfer" else f"{a} + ? = 10")
+    mis = {Fraction(10 + a): "BOND_ADDED"}
+    for v in (ans - 1, ans + 1):
+        if 0 <= v <= 10:
+            mis[Fraction(v)] = "OFF_BY_ONE_COUNT"
+    mis.pop(Fraction(ans), None)
+    return dict(family=f"NB10:{a}", prompt=prompt, answer=Fraction(ans), misconceptions=tuple(mis.items()),
+                visual={"type": "tenframe", "filled": a},
+                hints=("A ten-frame has 10 boxes. Some are full.", "Count the EMPTY boxes.",
+                       f"{a} boxes are full, so count on from {a} to 10."),
+                solution=(f"{a} boxes are full.", f"{10 - a} boxes are empty.", f"{a} + {ans} = 10."))
+
+
+def _fr_mul(item_id, mode, rng):
+    b = rng.choice((2, 3, 4, 5, 6))
+    d = rng.choice((2, 3, 4, 5, 6))
+    a = rng.randint(1, b - 1)
+    c = rng.randint(1, d - 1)
+    ans = Fraction(a, b) * Fraction(c, d)
+    prompt = (f"There is {a}/{b} of a cake left. You eat {c}/{d} of what's left. What fraction of the whole cake did you eat?"
+              if mode == "transfer" else f"{a}/{b} × {c}/{d} = ?")
+    mis = {Fraction(a, b) + Fraction(c, d): "ADDED_FRACTIONS"}
+    if b == d:
+        mis[Fraction(a * c, b)] = "KEPT_DENOMINATOR"
+    mis.pop(ans, None)
+    return dict(family=f"FMUL:{a}/{b}x{c}/{d}", prompt=prompt, answer=ans, misconceptions=tuple(mis.items()),
+                hints=("Multiply the top numbers together.", "Then multiply the bottom numbers together.",
+                       f"{a} × {c} on top, {b} × {d} on the bottom."),
+                solution=(f"Tops: {a} × {c} = {a * c}.", f"Bottoms: {b} × {d} = {b * d}.",
+                          f"{a * c}/{b * d}" + (f" = {fmt(ans)} in simplest form." if fmt(ans) != f"{a * c}/{b * d}" else ".")))
+
+
+def _ord_ops(item_id, mode, rng):
+    form = rng.choice(("add_mul", "bracket", "sub_div"))
+    if form == "add_mul":
+        a, b, c = rng.randint(2, 12), rng.randint(2, 9), rng.randint(2, 9)
+        expr, ans, wrong, code = f"{a} + {b} × {c}", a + b * c, (a + b) * c, "LEFT_TO_RIGHT"
+        steps = (f"Multiply first: {b} × {c} = {b * c}.", f"Then add: {a} + {b * c} = {ans}.")
+        story = f"Sami has {a} pens and buys {b} packs of {c} pens. How many pens does he have now?"
+    elif form == "bracket":
+        a, b, c = rng.randint(2, 9), rng.randint(2, 9), rng.randint(2, 6)
+        expr, ans, wrong, code = f"({a} + {b}) × {c}", (a + b) * c, a + b * c, "IGNORED_BRACKETS"
+        steps = (f"Brackets first: {a} + {b} = {a + b}.", f"Then multiply: {a + b} × {c} = {ans}.")
+        story = f"Each of {c} tables has {a} red cups and {b} blue cups. How many cups altogether?"
+    else:
+        c = rng.randint(2, 6)
+        b = c * rng.randint(2, 6)
+        a = rng.randint(b // c + 1, 30)
+        expr, ans = f"{a} − {b} ÷ {c}", a - b // c
+        wrong, code = Fraction(a - b, c), "LEFT_TO_RIGHT"
+        steps = (f"Divide first: {b} ÷ {c} = {b // c}.", f"Then subtract: {a} − {b // c} = {ans}.")
+        story = f"Lina has {a} dinars. A pack of {c} pencils costs {b} dinars, so each pencil costs the same. She buys one pencil. How many dinars does she have left?"
+    prompt = story if mode == "transfer" else f"{expr} = ?"
+    mis = ((Fraction(wrong), code),) if Fraction(wrong) != ans else ()
+    return dict(family=f"OPS:{expr}", prompt=prompt, answer=Fraction(ans), misconceptions=mis,
+                hints=("Order: brackets, then × and ÷, then + and −.", "Find the part to do first.", steps[0]),
+                solution=steps)
+
+
 def _wrap(fn):
     def gen(item_id, skill, mode, rng):
         d = fn(item_id, mode, rng)
@@ -524,6 +591,8 @@ SKILLS = {s.code: s for s in (
           ("Make ten first: 8 + 5 = 8 + 2 + 3 = 13.",), D02, _m20_gen(M20[3])),
     Skill(M20[4], "Subtraction facts within 20", "early", (M20[2],), "Subtract within 20.",
           ("Count back, or think of the addition fact: 13 − 5 = ? because 5 + 8 = 13.",), D02, _m20_gen(M20[4])),
+    Skill("NB10", "Number bonds to 10", "early", (M20[0],), "Pairs of numbers that make 10.",
+          ("Ten-frames show how many more make 10.", "7 and 3 make 10, so 7 + 3 = 10."), MOE, _wrap(_nb10)),
     Skill("PV3", "Place value to 1000", "core", (M20[3],), "Hundreds, tens and ones.",
           ("A digit's value depends on its place.", "In 472, the 7 is worth 70."), MOE, _wrap(_pv3)),
     Skill("MUL", "Multiplication facts to 10 × 10", "core", (M20[3],), "Equal groups and arrays.",
@@ -546,7 +615,11 @@ SKILLS = {s.code: s for s in (
           ("25% of 80 = 25/100 × 80 = 20.", "10% is one tenth; 50% is one half."), MOE, _wrap(_pct)),
     Skill("RATIO", "Sharing in a ratio (bar models)", "advanced", ("DIV",), "Use equal boxes to share a total.",
           ("Ratio 2:3 means 5 equal parts in total.",), MOE, _wrap(_ratio)),
-    Skill("ALG1", "One-step equations", "advanced", ("DIV",), "Keep the balance: do the same to both sides.",
+    Skill("FR_MUL", "Multiplying fractions", "advanced", ("FR_SIMPLIFY",), "Tops times tops, bottoms times bottoms.",
+          ("1/2 × 3/4 = 3/8.", "'Of' means multiply: half of 3/4 is 3/8."), MOE, _wrap(_fr_mul)),
+    Skill("ORD_OPS", "Order of operations", "advanced", ("MUL", "DIV"), "Brackets, then × ÷, then + −.",
+          ("2 + 3 × 4 = 2 + 12 = 14, not 20.", "Brackets change the order: (2 + 3) × 4 = 20."), MOE, _wrap(_ord_ops)),
+    Skill("ALG1", "One-step equations", "advanced", ("DIV", "ORD_OPS"), "Keep the balance: do the same to both sides.",
           ("x + 5 = 12, so subtract 5 from both sides: x = 7.",), MOE, _wrap(_alg1)),
     Skill("ALG2", "Two-step equations", "advanced", ("ALG1",), "Undo operations in reverse order.",
           ("3x + 4 = 19 → 3x = 15 → x = 5.",), MOE, _wrap(_alg2)),
