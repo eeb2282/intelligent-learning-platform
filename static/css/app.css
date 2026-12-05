@@ -98,7 +98,7 @@ input.answer { font: 700 1.6rem var(--font-display); width: 8em; text-align: cen
 .sky { position: relative; overflow: hidden; border-radius: var(--r-lg); background: linear-gradient(160deg, var(--sky) 0%, var(--sky-2) 100%); color: #fff; margin-top: 4px; }
 .sky-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sky-stars circle { fill: #fff; opacity: .85; }
-.sky-moon { fill: var(--sun); opacity: .95; }
+.moon { position: absolute; top: 16px; inset-inline-end: 22px; width: 96px; height: 96px; fill: var(--sun); }
 .sky-hills { fill: rgba(255,255,255,.08); }
 .sky-body { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; padding: 30px 26px 40px; }
 .sky-avatar { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid var(--sun); font-size: 3.1rem; flex: none; }
@@ -284,5 +284,5 @@ body.arabic main, .arabic .ar-text, [lang=ar] { font-family: var(--font-ar); }
 @media (max-width: 480px) {
   body { font-size: 16px; } .wrap { padding: 12px 10px 6px; } .ar-text { font-size: 1.6rem; padding: 16px; }
   .sky-body { padding: 24px 18px 34px; } .sky-avatar { width: 72px; height: 72px; font-size: 2.4rem; }
-  .points { position: static; order: 3; } .topbar { padding: 8px 12px; } .nav a { padding: 7px 8px; font-size: .92rem; }
+  .points { position: static; order: 3; } .moon { width: 52px; height: 52px; top: 14px; inset-inline-end: 14px; } .topbar { padding: 8px 12px; } .nav a { padding: 7px 8px; font-size: .92rem; }
 }
