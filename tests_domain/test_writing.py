@@ -261,10 +261,17 @@ class Grades(unittest.TestCase):
         self.assertEqual(get("W1")["title"], "Capital letters and full stops")
         self.assertEqual(get("W8")["band"], "C")
 
+    def test_enough_distinct_prompts(self):
+        for lesson in LESSONS:
+            self.assertGreaterEqual(len(lesson["prompts"]), 8, lesson["id"])
+            self.assertGreaterEqual(len(lesson["independent"]), 6, lesson["id"])
+            allp = list(lesson["prompts"]) + list(lesson["independent"])
+            self.assertEqual(len(allp), len(set(p.strip().lower() for p in allp)), lesson["id"])
+
     def test_new_lesson_shape(self):
         for lesson in LESSONS[10:]:
-            self.assertEqual(len(lesson["prompts"]), 2, lesson["id"])
-            self.assertEqual(len(lesson["independent"]), 1, lesson["id"])
+            self.assertGreaterEqual(len(lesson["prompts"]), 8, lesson["id"])
+            self.assertGreaterEqual(len(lesson["independent"]), 6, lesson["id"])
             self.assertEqual(len(lesson["hints"]), 3, lesson["id"])
             for f in ("goal", "before", "after", "why", "model"):
                 self.assertTrue(lesson[f], (lesson["id"], f))
