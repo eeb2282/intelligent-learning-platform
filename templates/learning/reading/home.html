@@ -8,7 +8,7 @@
   <article class="card passage-card{% if r.recommended %} highlight{% endif %}">
     <h2><a href="{% url 'reading_passage' r.p.id %}">{{ r.p.title }}</a></h2>
     <p class="small muted">{{ r.p.genre|title }} · {{ r.p.topic }} · band {{ r.p.band }}{% if r.p.role == "transfer" %} · <strong>new-text challenge (on your own)</strong>{% else %} · practice with feedback{% endif %}</p>
-    <p class="small">{{ r.answered }} of {{ r.total }} questions answered{% if r.recommended %} · <span class="tag">suggested for you</span>{% endif %}</p>
+    <p class="small">{{ r.answered }} of {{ r.total }} questions answered{% if r.recommended %} <span class="tag">suggested for you</span>{% endif %}</p>
   </article>
 {% endfor %}
 </div>

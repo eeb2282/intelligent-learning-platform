@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ p.title }}{% endblock %}
 {% block content %}
-<p><a href="{% url 'reading_home' %}">← Reading</a>{% if mode == "transfer" %} · <span class="mode mode-independent">On your own</span>{% endif %}</p>
+<p class="crumbs"><a href="{% url 'reading_home' %}">← Reading</a>{% if mode == "transfer" %}<span class="mode mode-independent">On your own</span>{% endif %}</p>
 <h1>{{ p.title }}</h1>
 <form method="post" class="reading-layout">{% csrf_token %}
   <input type="hidden" name="q" value="{{ qi }}"><input type="hidden" name="try" value="{{ act.tries }}">

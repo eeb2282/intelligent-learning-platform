@@ -73,6 +73,7 @@ h2 { font-size: 1.22rem; margin: .2em 0 .6em; font-weight: 750; }
 input, select, textarea { font: inherit; padding: 11px 13px; border: 2px solid var(--line); border-radius: 12px; background: #fff; max-width: 100%; color: var(--ink); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 4px var(--accent-soft); }
 textarea { width: 100%; line-height: 1.5; }
+input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
 label { display: block; margin: 10px 0; font-weight: 600; }
 .card form label input:not([type=radio]):not([type=checkbox]):not(.answer), .card form label select { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
 input.answer { font: 700 1.6rem var(--font-display); width: 8em; text-align: center; }

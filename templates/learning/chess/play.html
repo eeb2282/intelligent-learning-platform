@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Play chess{% endblock %}
 {% block content %}
-<p><a href="{% url 'chess_home' %}">← Chess</a> · <span class="mode mode-{% if mode == 'assessment' %}independent{% else %}practice{% endif %}">{% if mode == "assessment" %}Test game: coach off{% else %}Practice game{% endif %}</span></p>
+<p class="crumbs"><a href="{% url 'chess_home' %}">← Chess</a> <span class="mode mode-{% if mode == 'assessment' %}independent{% else %}practice{% endif %}">{% if mode == "assessment" %}Test game: coach off{% else %}Practice game{% endif %}</span></p>
 <div class="chess-layout" data-chess-play data-mode="{{ mode }}" data-coach="{{ coach|yesno:'1,0' }}" data-save-url="{% url 'chess_save_game' %}">
   <div class="board-col">
     <div class="setup card" data-setup>

@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ item.title }}{% endblock %}
 {% block content %}
-<p><a href="{% url 'chess_home' %}">← Chess</a>{% if review %} · <span class="mode mode-review">Review</span>{% endif %}</p>
+<p class="crumbs"><a href="{% url 'chess_home' %}">← Chess</a>{% if review %}<span class="mode mode-review">Review</span>{% endif %}</p>
 <h1>{{ item.title }}</h1>
 {% if kind == "lessons" %}<p class="card teach">{{ item.text }}</p>{% endif %}
 {{ public|json_script:"puzzle-data" }}

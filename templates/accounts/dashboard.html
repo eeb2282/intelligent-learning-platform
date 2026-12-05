@@ -6,7 +6,7 @@
   <div class="big-avatar">{{ learner.avatar }}</div>
   <div>
     <h1>{{ learner.display_name }}</h1>
-    <p class="muted">Age {{ learner.age }}{% if learner.school_grade %} · School grade: {{ learner.school_grade }}{% endif %}{% if learner.is_synthetic %} · <span class="tag">synthetic profile</span>{% endif %}</p>
+    <p class="muted">Age {{ learner.age }}{% if learner.school_grade %}, school grade: {{ learner.school_grade }}{% endif %}{% if learner.is_synthetic %} <span class="tag">synthetic profile</span>{% endif %}</p>
   </div>
   <div class="dash-actions">
     <form method="post" action="{% url 'start_learning' learner.id %}">{% csrf_token %}<button class="btn primary" type="submit">Start learning</button></form>
