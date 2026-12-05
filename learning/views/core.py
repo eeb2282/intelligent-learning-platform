@@ -32,6 +32,16 @@ def badges(learner):
     return out
 
 
+RING = 2 * 3.14159 * 34  # circumference of the progress ring (r=34)
+SHORT_NAMES = {"math": "Maths", "reading": "Reading", "writing": "Writing", "arabic": "العربية", "chess": "Chess"}
+
+
+def _greeting():
+    from django.utils import timezone
+    h = timezone.localtime().hour
+    return "Good morning" if h < 12 else ("Good afternoon" if h < 18 else "Good evening")
+
+
 @learner_required
 def home(request):
     learner = request.learner
@@ -40,10 +50,17 @@ def home(request):
     cards = []
     for key in services.SUBJECT_ORDER:
         a = ACADEMIES[key]
-        cards.append({"key": key, "a": a, "placement": placements.get(key)})
+        proj = services.projections(learner, key, list(a["skills"]))
+        total = len(proj)
+        started = sum(1 for p in proj.values() if p.state != "not_introduced")
+        mastered = sum(1 for p in proj.values() if p.state in ("independent", "retained", "transferable"))
+        cards.append({"key": key, "a": a, "name": SHORT_NAMES[key], "placement": placements.get(key),
+                      "total": total, "started": started, "mastered": mastered,
+                      "started_len": round(RING * started / total, 1) if total else 0,
+                      "mastered_len": round(RING * mastered / total, 1) if total else 0})
     rec = math_views.recommend(learner)
     return render(request, "learning/home.html", {"cards": cards, "due": len(due), "xp": services.xp_total(learner),
-                                                  "math_rec": rec, "badges": badges(learner)[:4]})
+                                                  "math_rec": rec, "badges": badges(learner)[:4], "greeting": _greeting()})
 
 
 @learner_required

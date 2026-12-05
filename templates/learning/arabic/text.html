@@ -22,7 +22,7 @@
     {% if result %}<div class="feedback fb-{{ result.status }}" role="status"><p>{{ result.message }}</p></div>{% endif %}
     {% if closed and not last_correct %}<p class="small">الْإِجَابَةُ الصَّحِيحَةُ: <strong>{{ answer_text }}</strong></p>{% endif %}
     {% if not closed %}<button class="btn primary" type="submit">{{ UI.check }}</button>
-    {% elif next_q is not None %}<a class="btn primary" href="?q={{ next_q }}">السُّؤَالُ التَّالِي ←</a>
+    {% elif next_q is not None %}<a class="btn primary" href="?q={{ next_q }}">السُّؤَالُ التَّالِي</a>
     {% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ! عُدْ إِلَى النُّصُوصِ</a>{% endif %}
   </form>
 </section>

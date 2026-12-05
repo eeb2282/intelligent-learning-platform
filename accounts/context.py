@@ -9,6 +9,17 @@ ASSET_VERSION = str(int(max((p.stat().st_mtime for p in _STATIC.rglob("*") if p.
 from .access import current_learner
 
 
+ACADEMY_KEYS = ("math", "reading", "writing", "arabic", "chess", "review")
+
+
+def academy_of(path):
+    parts = path.strip("/").split("/")
+    if len(parts) >= 2 and parts[0] == "learn" and parts[1] in ACADEMY_KEYS:
+        return parts[1]
+    return "home" if parts[:1] == ["learn"] else "parent"
+
+
 def learner_context(request):
     learner = current_learner(request) if getattr(request, "user", None) and request.user.is_authenticated else None
-    return {"active_learner": learner, "SYNTHETIC_ONLY": settings.SYNTHETIC_ONLY, "ASSET_VERSION": ASSET_VERSION}
+    return {"active_learner": learner, "SYNTHETIC_ONLY": settings.SYNTHETIC_ONLY, "ASSET_VERSION": ASSET_VERSION,
+            "THEME": academy_of(getattr(request, "path", "/"))}

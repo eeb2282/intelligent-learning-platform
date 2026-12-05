@@ -1,21 +1,50 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<section class="hello">
-  <h1>Hi {{ active_learner.display_name }}! {{ active_learner.avatar }}</h1>
-  {% if due %}<a class="btn primary big" href="{% url 'review' %}">Quick review: {{ due }} thing{{ due|pluralize }} to remember (about 3–5 minutes)</a>
-  {% else %}<p class="muted">No review due today. Nice!</p>{% endif %}
-  {% if math_rec %}<p>Suggested maths next: <a href="{% url 'math_lesson' math_rec.code %}">{{ math_rec.title }}</a></p>{% endif %}
+<section class="sky" aria-labelledby="hello">
+  <svg class="sky-art" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g class="sky-stars">
+      <circle cx="40" cy="30" r="1.6"/><circle cx="120" cy="70" r="1.2"/><circle cx="200" cy="25" r="2"/><circle cx="260" cy="90" r="1.1"/>
+      <circle cx="330" cy="40" r="1.5"/><circle cx="410" cy="18" r="1.2"/><circle cx="470" cy="60" r="1.8"/><circle cx="560" cy="35" r="1.3"/>
+      <circle cx="90" cy="150" r="1.1"/><circle cx="300" cy="170" r="1.3"/><circle cx="520" cy="140" r="1.2"/><circle cx="160" cy="195" r="1"/>
+    </g>
+    <path class="sky-moon" d="M520 52a34 34 0 1 0 28 54a28 28 0 1 1 -28 -54z"/>
+    <path class="sky-hills" d="M0 220 L0 175 Q70 150 140 168 T290 160 T430 172 T600 158 L600 220 Z"/>
+  </svg>
+  <div class="sky-body">
+    <span class="sky-avatar" aria-hidden="true">{{ active_learner.avatar }}</span>
+    <div>
+      <h1 id="hello">{{ greeting }}, {{ active_learner.display_name }}</h1>
+      <p class="sky-sub">{% if due %}You have {{ due }} thing{{ due|pluralize }} to remember today.{% else %}Nothing to review today. Pick a planet and explore.{% endif %}</p>
+      <div class="sky-actions">
+        {% if due %}<a class="btn sun big" href="{% url 'review' %}">Start my review</a>{% endif %}
+        {% if math_rec %}<a class="btn ghost-light" href="{% url 'math_lesson' math_rec.code %}">Next in maths: {{ math_rec.title }}</a>{% endif %}
+      </div>
+    </div>
+    <span class="points" title="Points are just for fun. They don't change your skill levels.">★ {{ xp }} points</span>
+  </div>
 </section>
-<div class="academies">
+
+<h2 class="section-title">Choose a planet</h2>
+<ul class="planets">
 {% for c in cards %}
-  <article class="academy ac-{{ c.key }}" {% if c.a.rtl %}dir="rtl" lang="ar"{% endif %}>
-    <a class="academy-link" href="{% url c.a.url %}"><span class="ac-icon" aria-hidden="true">{{ c.a.icon }}</span><span class="ac-title">{{ c.a.title }}</span></a>
-    {% if not c.placement %}<a class="small chip" href="{% url 'placement' c.key %}" dir="ltr">Quick start check</a>
-    {% elif c.placement.status == "deferred" %}<a class="small chip" href="{% url 'placement' c.key %}?start=1" dir="ltr">Do the quick start check</a>{% endif %}
-  </article>
+  <li class="planet-wrap pl-{{ c.key }}">
+    <a class="planet" href="{% url c.a.url %}" {% if c.a.rtl %}lang="ar"{% endif %}>
+      <span class="orb">
+        <svg class="ring" viewBox="0 0 80 80" aria-hidden="true">
+          <circle class="ring-track" cx="40" cy="40" r="34"/>
+          <circle class="ring-started" cx="40" cy="40" r="34" stroke-dasharray="{{ c.started_len }} 999"/>
+          <circle class="ring-mastered" cx="40" cy="40" r="34" stroke-dasharray="{{ c.mastered_len }} 999"/>
+        </svg>
+        <span class="orb-icon" aria-hidden="true">{{ c.a.icon }}</span>
+      </span>
+      <span class="planet-name">{{ c.name }}</span>
+      <span class="planet-stars" dir="ltr">{% if c.mastered %}★ {{ c.mastered }} of {{ c.total }} on my own{% elif c.started %}{{ c.started }} of {{ c.total }} started{% else %}Not started yet{% endif %}</span>
+    </a>
+    {% if not c.placement %}<a class="chip chip-link" href="{% url 'placement' c.key %}">Quick start check</a>
+    {% elif c.placement.status == "deferred" %}<a class="chip chip-link" href="{% url 'placement' c.key %}?start=1">Quick start check</a>{% endif %}
+  </li>
 {% endfor %}
-</div>
-{% if badges %}<section class="card"><h2>Recent milestones</h2><ul class="badges">{% for icon, text in badges %}<li><span>{{ icon }}</span> {{ text }}</li>{% endfor %}</ul></section>{% endif %}
-<p class="small muted">Activity points: {{ xp }} (just for fun; they don't change your skill levels).</p>
+</ul>
+{% if badges %}<section class="shelf"><h2 class="section-title">My milestones</h2><ul class="badges">{% for icon, text in badges %}<li><span aria-hidden="true">{{ icon }}</span> {{ text }}</li>{% endfor %}</ul></section>{% endif %}
 {% endblock %}

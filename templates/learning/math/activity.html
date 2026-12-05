@@ -30,7 +30,7 @@
     {% if show_solution %}
       <div class="solution"><h2>How it works</h2><ol class="steps">{% for s in item.solution %}<li>{{ s }}</li>{% endfor %}</ol><p><strong>Answer: {{ answer_text }}</strong></p></div>
     {% endif %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="activity" value="{{ act.id }}"><button class="btn primary" name="action" value="next" type="submit">Next question →</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="activity" value="{{ act.id }}"><button class="btn primary" name="action" value="next" type="submit">Next question</button></form>
   {% endif %}
 </section>
 <p class="small muted">Skill status: <span class="state {{ proj|state_class }}">{{ proj|kid_label }}</span>{% if proj.clean_correct and proj.state != "independent" and proj.state != "retained" and proj.state != "transferable" %} · {{ proj.clean_correct }} of 3 independent checks done{% endif %}</p>
