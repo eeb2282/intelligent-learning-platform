@@ -7,6 +7,7 @@
   --font-ar: "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", "Amiri", "Scheherazade New", "Arial", serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--font); }
 a { color: var(--primary); }
@@ -135,7 +136,7 @@ body.arabic main, .arabic .ar-text, [lang=ar] { font-family: var(--font-ar); }
 .tiles, .answer-line { display: flex; flex-wrap: wrap; gap: 10px; min-height: 64px; padding: 10px; border-radius: 12px; }
 .tiles { background: #f3f4f6; } .answer-line { background: #eef8f3; border: 2px dashed #9fd3b8; }
 .tile { font: 1.6rem var(--font-ar); padding: 8px 16px; border-radius: 12px; border: 2px solid #9aa8c7; background: #fff; cursor: pointer; min-height: 52px; }
-.definition { font-size: 1.4rem; } .example { font-size: 1.2rem; color: var(--muted); }
+.definition { font-size: 1.4rem; } .review-example { font-size: 1.2rem; color: var(--muted); }
 /* chess */
 .chess-layout { display: grid; gap: 14px; }
 @media (min-width: 900px) { .chess-layout { grid-template-columns: minmax(320px, 560px) 1fr; align-items: start; } }

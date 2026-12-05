@@ -358,7 +358,8 @@ def _fr_add_unlike(item_id, mode, rng):
                        f"Find a number that both {b} and {d} go into. {lcm} works.",
                        f"{a}/{b} = {a * lcm // b}/{lcm} and {c}/{d} = {c * lcm // d}/{lcm}."),
                 solution=(f"Rename both fractions in {lcm}ths: {a * lcm // b}/{lcm} + {c * lcm // d}/{lcm}.",
-                          f"Add the tops: {a * lcm // b + c * lcm // d}/{lcm}.", f"That equals {fmt(ans)}."),
+                          f"Add the tops: {a * lcm // b + c * lcm // d}/{lcm}.")
+                + ((f"Simplify: that equals {fmt(ans)}.",) if fmt(ans) != f"{a * lcm // b + c * lcm // d}/{lcm}" else ()),
                 note="Any equivalent form is accepted.")
 
 
