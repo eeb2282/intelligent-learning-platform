@@ -87,6 +87,11 @@ def _response_from_post(post):
     return resp
 
 
+def _prev_response(request):
+    """Echo the child's own last answer back into the form so a retry is an edit, not a restart."""
+    return {"answer": request.POST.get("answer", "")[:32], "path": request.POST.get("path", "")[:80]}
+
+
 @learner_required
 def activity(request, code, mode):
     if mode not in MODES:
@@ -145,4 +150,5 @@ def activity(request, code, mode):
         "closed": closed, "show_solution": closed and (mode != "practice" or act.solution_shown or act.tries > 0),
         "answer_text": dmath.answer_text(it) if closed else None, "proj": proj,
         "can_show_solution": mode == "practice" and act.tries > 0 and not closed,
-        "lesson_url": reverse("math_lesson", args=[code])})
+        "lesson_url": reverse("math_lesson", args=[code]),
+        "prev": _prev_response(request) if feedback and not closed else {}})

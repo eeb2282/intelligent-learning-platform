@@ -47,13 +47,15 @@
   var stop = document.querySelector("[data-tts-stop]");
   var sentences = Array.prototype.slice.call(document.querySelectorAll(".ar-sent"));
   function clearMarks() { document.querySelectorAll(".w.speaking").forEach(function (w) { w.classList.remove("speaking"); }); }
+  function clearSentence() { document.querySelectorAll(".ar-sent.reading").forEach(function (x) { x.classList.remove("reading"); }); }
   if (play) play.addEventListener("click", function () {
     if (synth) synth.cancel();
     var i = 0;
     function next() {
-      clearMarks();
+      clearMarks(); clearSentence();
       if (i >= sentences.length) return;
       var s = sentences[i++];
+      s.classList.add("reading");  // accurate: each sentence is spoken as its own utterance
       var words = Array.prototype.slice.call(s.querySelectorAll(".w"));
       var text = s.getAttribute("data-sentence");
       var starts = []; var pos = 0;
@@ -67,7 +69,7 @@
     }
     next();
   });
-  if (stop) stop.addEventListener("click", function () { if (synth) synth.cancel(); clearMarks(); });
+  if (stop) stop.addEventListener("click", function () { if (synth) synth.cancel(); clearMarks(); clearSentence(); });
   // Harakat toggle (display only; the vowelled text is always kept)
   var toggle = document.querySelector("[data-toggle-harakat]");
   function applyHarakat(show) {

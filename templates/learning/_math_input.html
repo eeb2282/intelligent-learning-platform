@@ -9,10 +9,10 @@
     <label>Your answer (tap the line or type the number) <input class="answer" name="tick" inputmode="numeric" autocomplete="off" required data-tick-input></label>
   {% else %}
     {% if item.kind == "numberline_path" %}
-      <label class="small">Your jumps (tap the number line, or type them: e.g. 8, 9, 10) <input name="path" data-path-input autocomplete="off" required></label>
+      <label class="small">Your jumps (tap the number line, or type them: e.g. 8, 9, 10) <input name="path" data-path-input autocomplete="off" required value="{{ prev.path|default:'' }}"></label>
       <button type="button" class="btn ghost small" data-path-clear>Clear jumps</button>
     {% endif %}
-    <label>Answer <input class="answer" name="answer" inputmode="decimal" autocomplete="off" required autofocus></label>
+    <label>Answer <input class="answer" name="answer" inputmode="decimal" autocomplete="off" required autofocus value="{{ prev.answer|default:'' }}"></label>
     <p class="small muted">You can type whole numbers, fractions like 3/4, mixed numbers like 1 1/2, or decimals like 0.5.</p>
   {% endif %}
 {% endif %}

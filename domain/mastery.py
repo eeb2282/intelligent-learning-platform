@@ -33,7 +33,7 @@ LABELS = {
     "not_introduced": "Not introduced",
     "introduced": "Introduced",
     "developing": "Developing",
-    "with_help": "Demonstrated with help",
+    "with_help": "Demonstrated in practice",
     "independent": "Independently demonstrated",
     "retained": "Retained",
     "transferable": "Transferable mastery",

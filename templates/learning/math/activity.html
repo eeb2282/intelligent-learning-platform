@@ -6,6 +6,13 @@
 {% if mode == "independent" %}<p class="small muted">On your own: no hints this time. You get one try, then we'll look at it together.</p>{% endif %}
 <section class="card question">
   <h1 class="prompt">{{ item.prompt }}</h1>
+  {% if feedback %}
+    <div class="feedback fb-{{ feedback.status }}" role="status">
+      <p>{% if feedback.status == "correct" %}✅ {% elif feedback.status == "invalid" %}✋ {% else %}🔎 {% endif %}{{ feedback.message }}</p>
+      {% if feedback.remediation and feedback.status != "correct" %}<p class="small">This might help: <a href="{% url 'math_lesson' feedback.remediation.code %}">{{ feedback.remediation.title }}</a></p>{% endif %}
+      {% if not closed and feedback.status != "invalid" %}<p class="small">Try again{% if mode == "practice" %}, or use a hint{% endif %}.</p>{% endif %}
+    </div>
+  {% endif %}
   <form method="post" id="mathform">{% csrf_token %}
     <input type="hidden" name="activity" value="{{ act.id }}">
     <input type="hidden" name="try" value="{{ act.tries }}">
@@ -19,13 +26,6 @@
     {% endif %}
   </form>
   {% if hints %}<ol class="hints">{% for h in hints %}<li>💡 {{ h }}</li>{% endfor %}</ol>{% endif %}
-  {% if feedback %}
-    <div class="feedback fb-{{ feedback.status }}" role="status">
-      <p>{% if feedback.status == "correct" %}✅ {% elif feedback.status == "invalid" %}✋ {% else %}🔎 {% endif %}{{ feedback.message }}</p>
-      {% if feedback.remediation and feedback.status != "correct" %}<p class="small">This might help: <a href="{% url 'math_lesson' feedback.remediation.code %}">{{ feedback.remediation.title }}</a></p>{% endif %}
-      {% if not closed and feedback.status != "invalid" %}<p class="small">Try again{% if mode == "practice" %}, or use a hint{% endif %}.</p>{% endif %}
-    </div>
-  {% endif %}
   {% if closed %}
     {% if show_solution %}
       <div class="solution"><h2>How it works</h2><ol class="steps">{% for s in item.solution %}<li>{{ s }}</li>{% endfor %}</ol><p><strong>Answer: {{ answer_text }}</strong></p></div>

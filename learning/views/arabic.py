@@ -65,11 +65,17 @@ def text(request, tid):
     gloss = _glossary()
     sentences = []
     for i, s in enumerate(t["sentences"]):
-        toks = []
+        toks, lead = [], ""
         for tok in arabic.tokens(s):
-            g = gloss.get(arabic.normalize_answer(tok))
-            toks.append({"t": tok, "plain": arabic.strip_harakat(tok), "word": any("ء" <= c <= "ي" for c in tok),
-                         "gloss": g})
+            is_word = any("\u0621" <= c <= "\u064a" for c in tok)
+            if not is_word:
+                if tok in ("«", "(", '"') or not toks:
+                    lead += tok
+                else:
+                    toks[-1]["trail"] += tok
+                continue
+            toks.append({"t": tok, "word": True, "gloss": gloss.get(arabic.normalize_answer(tok)), "lead": lead, "trail": ""})
+            lead = ""
         highlight = result is not None and result["status"] == "incorrect" and i == q["evidence"]
         sentences.append({"i": i, "tokens": toks, "text": s, "highlight": highlight})
     last = act.attempts.order_by("-created_at").first()

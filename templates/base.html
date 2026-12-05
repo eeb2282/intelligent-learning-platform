@@ -28,12 +28,12 @@
     <span class="brand">🏠 Family Learning</span>
   {% endif %}
 </header>
-{% if SYNTHETIC_ONLY %}<div class="demo-banner" role="note">Demo mode: synthetic profiles only. Content is original and still awaiting expert review.</div>{% endif %}
+{% if SYNTHETIC_ONLY %}<div class="demo-banner" role="note" dir="ltr" lang="en">Demo mode: synthetic profiles only. Content is original and still awaiting expert review.</div>{% endif %}
 <main id="main" class="wrap">
   {% if messages %}<ul class="messages">{% for m in messages %}<li class="msg-{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<footer class="foot">No microphone, no tracking, no external AI.</footer>
+<footer class="foot" dir="ltr" lang="en">No microphone, no tracking, no external AI.</footer>
 {% block scripts %}{% endblock %}
 </body>
 </html>

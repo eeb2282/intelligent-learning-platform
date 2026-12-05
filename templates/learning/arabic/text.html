@@ -11,7 +11,7 @@
   <p class="small muted" data-tts-status dir="ltr" hidden></p>
 </div>
 <article class="ar-text" data-tts-text>
-{% for s in sentences %}<p class="ar-sent{% if s.highlight %} reread{% endif %}" data-sentence="{{ s.text }}">{% for tok in s.tokens %}{% if tok.word %}<button type="button" class="w{% if tok.gloss %} has-gloss{% endif %}" data-say="{{ tok.t }}"{% if tok.gloss %} data-def="{{ tok.gloss.1 }}" data-ex="{{ tok.gloss.2 }}"{% endif %}>{{ tok.t }}</button>{% else %}<span class="p">{{ tok.t }}</span>{% endif %} {% endfor %}</p>{% endfor %}
+{% for s in sentences %}<p class="ar-sent{% if s.highlight %} reread{% endif %}" data-sentence="{{ s.text }}">{% for tok in s.tokens %}{{ tok.lead }}<button type="button" class="w{% if tok.gloss %} has-gloss{% endif %}" data-say="{{ tok.t }}"{% if tok.gloss %} data-def="{{ tok.gloss.1 }}" data-ex="{{ tok.gloss.2 }}"{% endif %}>{{ tok.t }}</button>{{ tok.trail }}{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endfor %}
 </article>
 <div class="gloss card" data-gloss hidden><p class="gloss-def"></p><p class="gloss-ex small"></p></div>
 <section class="card question">

@@ -21,7 +21,7 @@ def state_class(projection):
 @register.filter
 def kid_label(projection):
     state = getattr(projection, "state", "not_introduced")
-    return {"not_introduced": "Not started", "introduced": "Started", "developing": "Learning", "with_help": "Getting there (with help)",
+    return {"not_introduced": "Not started", "introduced": "Started", "developing": "Learning", "with_help": "Practising",
             "independent": "I can do it on my own", "retained": "I still remember it", "transferable": "I can use it anywhere"}.get(state, "")
 
 

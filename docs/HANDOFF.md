@@ -19,6 +19,10 @@ Everything listed in the README "What it does" table, plus setup/run/test script
 - Two tests compared un-escaped apostrophes with correctly escaped HTML: tests fixed.
 - Initial migrations generated and committed.
 
+## Manual walkthrough (2026-12-04, Mac, Safari-engine browser pane; phone 375px, tablet 768px, desktop)
+Checked: sign-in, family page, child home, maths concept and number-line items (taps, jump arcs, engine feedback), Arabic text (RTL, harakat, colours, Read-to-Me speaking with the macOS Arabic voice "Majed"), chess game on a phone (moves, coach note, bot reply), reading evidence selection, parent unlock and dashboard.
+Fixed from the walkthrough: chess board rows collapsed on empty ranks (mis-taps); maths retry wiped the child's jumps and feedback sat below the inputs; Arabic punctuation detached from words; English banner direction on Arabic pages; "with help" label shown for unassisted practice (now "Practising" / "Demonstrated in practice"); opponent card alignment; reading question now shown before the passage on phones; Read-to-Me highlights the sentence being read (word highlighting is only shown when the browser reports real word boundaries, which macOS did not).
+
 ## Not tested at all
 Visual rendering in a real browser on phones, tablets and desktops (pages are verified to render server-side, not yet looked at); screen readers; the Read-to-Me voice on actual devices; PostgreSQL; concurrency under a real server; performance (p95 targets); backup/restore; Replit hosting.
 
