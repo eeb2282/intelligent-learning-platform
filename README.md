@@ -26,7 +26,7 @@ bash scripts/setup.sh        # installs Django/whitenoise/gunicorn, builds the D
 bash scripts/run.sh          # http://localhost:8000  (prints the demo parent password on first seed)
 ```
 
-On Replit: import this repository, then press **Run**. The `.replit` file calls `scripts/run.sh`. Run `bash scripts/setup.sh` once in the Shell first. Use the Replit workspace (development) for the demo; **do not publish/deploy** until the hosting-cost and child-data questions in `docs/DEVIATIONS.md` are resolved.
+On Replit: import this repository, then press **Run**. The app uses its own SQLite file and ignores the `DATABASE_URL` Replit adds automatically (set `ILP_DATABASE_URL` only if you deliberately want PostgreSQL). The `.replit` file calls `scripts/run.sh`. Run `bash scripts/setup.sh` once in the Shell first. Use the Replit workspace (development) for the demo; **do not publish/deploy** until the hosting-cost and child-data questions in `docs/DEVIATIONS.md` are resolved.
 
 Demo login: username `parent`. The password is printed by `seed_demo`, or set `DEMO_PARENT_PASSWORD` before seeding.
 

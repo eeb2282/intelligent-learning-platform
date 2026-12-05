@@ -77,8 +77,10 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "ilp_site.wsgi.application"
 
-# SQLite for the synthetic demo; set DATABASE_URL=postgres://... for PostgreSQL.
-DATABASE_URL = env("DATABASE_URL", "")
+# SQLite for the synthetic demo. PostgreSQL only when ILP_DATABASE_URL=postgres://... is set explicitly.
+# (Hosts such as Replit inject a generic DATABASE_URL automatically; it is deliberately ignored so the demo
+# never starts using, or paying for, a hosted database by accident.)
+DATABASE_URL = env("ILP_DATABASE_URL", "")
 if DATABASE_URL.startswith(("postgres://", "postgresql://")):
     from urllib.parse import urlparse
     u = urlparse(DATABASE_URL)
