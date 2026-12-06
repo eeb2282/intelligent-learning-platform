@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Please wait{% endblock %}
+{% block content %}
+<section class="card narrow">
+<h1>Please wait a little</h1>
+<p>Too many incorrect attempts. Please wait about {{ minutes }} minute{{ minutes|pluralize }} and try again.</p>
+</section>
+{% endblock %}

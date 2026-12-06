@@ -3,6 +3,8 @@ import json
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
 from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -15,10 +17,13 @@ from domain.math.skills import MISCONCEPTIONS
 
 from .access import (enter_child_mode, household_of, leave_child_mode, learner_for_parent, mark_reauth, parent_required,
                      recently_reauthenticated)
+from .exporting import export_learner
 from .forms import LearnerForm, PasswordConfirmForm
+from . import ratelimit
 from .models import LearnerProfile
 
 MAX_LEARNERS = 6
+PasswordConfirmFormScope = PasswordConfirmForm.SCOPE
 
 
 def health(request):
@@ -76,7 +81,7 @@ def unlock(request):
     """Leave child mode: requires the parent password (shared device protection)."""
     if not request.user.is_authenticated:
         return redirect(settings.LOGIN_URL)
-    form = PasswordConfirmForm(request.user, request.POST or None)
+    form = PasswordConfirmForm(request.user, request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
         leave_child_mode(request)
         mark_reauth(request)
@@ -126,7 +131,7 @@ def dashboard(request, lid):
 def _reauth_or_form(request, learner, action_label):
     if recently_reauthenticated(request) and request.method == "GET":
         return None
-    form = PasswordConfirmForm(request.user, request.POST or None)
+    form = PasswordConfirmForm(request.user, request.POST or None, request=request)
     if request.method == "POST" and form.is_valid():
         mark_reauth(request)
         return None
@@ -139,26 +144,7 @@ def export(request, lid):
     gate = _reauth_or_form(request, learner, "Export this learner's data")
     if gate is not None:
         return gate
-    from learning.models import Activity, Attempt, ReviewCard, XPEvent
-    data = {
-        "exported_at": timezone.now().isoformat(),
-        "note": "Synthetic demo record" if learner.is_synthetic else "Learner record",
-        "profile": {k: getattr(learner, k) for k in ("display_name", "age", "school_grade", "math_band", "reading_band", "arabic_level",
-                                                    "goals", "show_harakat", "chess_coach", "board_theme", "is_synthetic")},
-        "activities": list(Activity.objects.filter(learner=learner).values("id", "subject", "skill", "item_ref", "mode", "session",
-                                                                           "hints_used", "solution_shown", "tries", "fresh",
-                                                                           "content_version", "created_at", "closed_at")),
-        "attempts": list(Attempt.objects.filter(learner=learner).values("activity_id", "subject", "skill", "mode", "response", "status",
-                                                                        "correct", "assisted", "fresh", "misconception", "rule_version",
-                                                                        "created_at")),
-        "review_cards": list(ReviewCard.objects.filter(learner=learner).values("key", "subject", "stage", "due", "lapses", "reviews")),
-        "placements": list(Placement.objects.filter(learner=learner).values("subject", "status", "level", "items", "correct", "coverage")),
-        "writing": [{"lesson": s.lesson_id, "prompt": s.prompt, "mode": s.mode, "rubric": s.rubric_version,
-                     "revisions": [{"n": r.number, "text": r.text, "feedback": r.feedback, "at": r.created_at} for r in s.revisions.all()]}
-                    for s in WritingSubmission.objects.filter(learner=learner)],
-        "chess_games": list(ChessGame.objects.filter(learner=learner).values("bot", "mode", "coached", "result", "reason", "moves", "created_at")),
-        "xp": list(XPEvent.objects.filter(learner=learner).values("kind", "points", "created_at")),
-    }
+    data = export_learner(learner)
     resp = HttpResponse(json.dumps(data, default=str, ensure_ascii=False, indent=1), content_type="application/json; charset=utf-8")
     resp["Content-Disposition"] = f'attachment; filename="learner-export-{learner.id}.json"'
     return resp
@@ -169,10 +155,32 @@ def delete(request, lid):
     learner = learner_for_parent(request, lid)
     if request.method not in ("GET", "POST"):
         return HttpResponseNotAllowed(["GET", "POST"])
-    form = PasswordConfirmForm(request.user, request.POST or None)
+    form = PasswordConfirmForm(request.user, request.POST or None, request=request)
     if request.method == "POST" and form.is_valid() and request.POST.get("confirm_name", "").strip() == learner.display_name:
         name = learner.display_name
         learner.delete()  # cascades to every learning record of this learner
         messages.success(request, f"'{name}' and all their learning records were deleted.")
         return redirect("family")
     return render(request, "accounts/delete.html", {"form": form, "learner": learner})
+
+
+@parent_required
+def password_change(request):
+    """Parent password change: current password required, Django password validators enforced."""
+    ip = ratelimit.client_ip(request)
+    scope, who = PasswordConfirmFormScope, request.user.get_username()
+    wait = ratelimit.retry_after(scope, who, ip)
+    form = PasswordChangeForm(request.user, request.POST or None)
+    if request.method == "POST":
+        if wait:
+            form.add_error(None, ratelimit.lock_message(wait))
+        elif form.is_valid():
+            form.save()
+            update_session_auth_hash(request, form.user)
+            mark_reauth(request)
+            ratelimit.record_success(scope, who, ip)
+            messages.success(request, "Your password was changed.")
+            return redirect("family")
+        elif "old_password" in form.errors:
+            ratelimit.record_failure(scope, who, ip)
+    return render(request, "accounts/password_change.html", {"form": form})

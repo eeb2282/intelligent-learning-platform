@@ -57,6 +57,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "accounts.middleware.SecurityHeadersMiddleware",
+    "accounts.middleware.LoginThrottleMiddleware",
+    "accounts.middleware.ParentIdleTimeoutMiddleware",
 ]
 try:  # whitenoise is optional in development
     import whitenoise  # noqa: F401
@@ -88,12 +90,22 @@ if DATABASE_URL.startswith(("postgres://", "postgresql://")):
                              "PASSWORD": u.password, "HOST": u.hostname, "PORT": u.port or 5432,
                              "OPTIONS": {"sslmode": env("DB_SSLMODE", "prefer")}}}
 else:
-    (BASE_DIR / "data").mkdir(exist_ok=True)
+    (BASE_DIR / "data").mkdir(mode=0o700, exist_ok=True)
+    try:
+        os.chmod(BASE_DIR / "data", 0o700)  # owner-only: the records of the children live here
+    except OSError:
+        pass
+    # WAL: readers never block the writer and a crash cannot leave a half-written page file.
+    # IMMEDIATE transactions take the write lock up front, so two simultaneous submissions queue
+    # (up to the busy timeout) instead of failing with "database is locked" half-way through.
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": env("SQLITE_PATH", str(BASE_DIR / "data" / "ilp.sqlite3")),
-                             "OPTIONS": {"timeout": 10}}}
+                             "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE",
+                                         "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; "
+                                                         "PRAGMA busy_timeout=20000; PRAGMA foreign_keys=ON;"}}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
@@ -116,25 +128,34 @@ STATIC_ROOT.mkdir(exist_ok=True)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 60 * 60 * 8
+PARENT_IDLE_SECONDS = int(env("PARENT_IDLE_SECONDS", "900"))  # parent area signs out after this much inactivity
+# Failed-password lockout (login, unlock, export/delete confirmation, password change): uses the Django cache.
+LOGIN_MAX_FAILURES = int(env("LOGIN_MAX_FAILURES", "5"))
+LOGIN_LOCK_SECONDS = int(env("LOGIN_LOCK_SECONDS", str(15 * 60)))
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "ilp-default"}}
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 CSRF_COOKIE_HTTPONLY = False  # forms use the hidden token; JS reads the cookie for fetch
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
-if not DEBUG:
+# Home-network mode (scripts/run_lan.sh): DEBUG off, served over plain HTTP to devices on the same
+# private Wi-Fi only. HTTPS-only cookies would never be sent over HTTP, so they are relaxed here.
+LOCAL_NETWORK = env_bool("LOCAL_NETWORK", False)
+if not DEBUG and not LOCAL_NETWORK:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
-    SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "0"))
+    SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "3600"))  # raise (e.g. 31536000) once HTTPS is proven
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 64 * 1024  # bounded request bodies
 REAUTH_SECONDS = 600
 
-# Logging: operational events only; never raw child answers, writing or names.
+# Logging: operational events only; never raw child answers, writing or names (audited in docs/SECURITY_PRIVACY.md).
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"ilp.security": {"handlers": ["console"], "level": "WARNING", "propagate": False}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "WARNING")},
 }

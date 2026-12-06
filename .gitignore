@@ -8,3 +8,12 @@ staticfiles/
 node_modules/
 requirements.lock.tmp
 .vendor/
+data/backups/
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.sqlite3.restoring
+.env.*
+!.env.example
+learner-export-*.json
+*.log

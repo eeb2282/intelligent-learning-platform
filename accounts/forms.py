@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib.auth import authenticate
 
+from . import ratelimit
+
 from .models import AVATARS, LearnerProfile
 
 
@@ -19,14 +21,22 @@ class LearnerForm(forms.ModelForm):
 
 
 class PasswordConfirmForm(forms.Form):
+    """Parent re-authentication (unlock, export, delete). Failed attempts are throttled."""
+    SCOPE = "reauth"
     password = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}), label="Parent password")
 
-    def __init__(self, user, *args, **kwargs):
+    def __init__(self, user, *args, request=None, **kwargs):
         self.user = user
+        self.ip = ratelimit.client_ip(request) if request is not None else "unknown"
         super().__init__(*args, **kwargs)
 
     def clean_password(self):
+        wait = ratelimit.retry_after(self.SCOPE, self.user.get_username(), self.ip)
+        if wait:
+            raise forms.ValidationError(ratelimit.lock_message(wait))
         pw = self.cleaned_data["password"]
         if not authenticate(username=self.user.get_username(), password=pw):
+            ratelimit.record_failure(self.SCOPE, self.user.get_username(), self.ip)
             raise forms.ValidationError("That password is not correct.")
+        ratelimit.record_success(self.SCOPE, self.user.get_username(), self.ip)
         return pw
