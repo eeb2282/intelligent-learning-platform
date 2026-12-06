@@ -69,7 +69,15 @@ class SmokeTests(Base):
             urls += [reverse("chess_puzzle", args=["puzzles", p["id"]]) for p in CHESS["puzzles"]]
             urls += [reverse("chess_puzzle", args=["lessons", x["id"]]) for x in CHESS["lessons"]]
             urls += [reverse("arabic_order") + f"?o={i}" for i in range(len(arabic.WORD_ORDER))]
-            urls += [reverse("chess_play") + "?mode=assessment"]
+            urls += [reverse("chess_play") + "?mode=assessment", reverse("arabic_letters")]
+            urls += [reverse("arabic_letter", args=[x["id"]]) for x in arabic.LETTERS + arabic.HARAKAT_LESSONS]
+            from .banks import BANKS
+            from .views.practice import practice_url
+            for bank_key in ("drill", "argrammar"):
+                for level in range(1, 7):
+                    urls += [practice_url(bank_key, level, t) for t in BANKS[bank_key].topics(level)]
+                    urls += [practice_url(bank_key, level, t, start="1") for t in BANKS[bank_key].topics(level)[:2]]
+            urls += [reverse("curriculum", args=[a]) for a in ("math", "reading", "writing", "arabic", "chess")]
             urls += [reverse("placement", args=[s]) for s in ("math", "reading", "arabic", "writing", "chess")]
             for url in urls:
                 r = self.client.get(url)

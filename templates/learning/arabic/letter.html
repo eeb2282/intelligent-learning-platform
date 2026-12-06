@@ -24,13 +24,19 @@
 {% else %}
 <section class="card letter-hero">
   <h1>{{ x.title }}</h1>
+  {% if x.title_en %}<p class="small muted" dir="ltr" lang="en">{{ x.title_en }}</p>{% endif %}
   {% if x.explain %}<p class="lead">{{ x.explain }}</p>{% endif %}
 </section>
 {% endif %}
-{% if x.words or x.examples %}
+{% if is_letter and x.words %}
 <section class="card">
   <h2>كَلِمَاتٌ</h2>
-  <div class="say-row">{% for w in x.words|default:x.examples %}<button type="button" class="say-btn word" data-say="{{ w }}">{{ w }}</button>{% endfor %}</div>
+  <div class="say-row">{% for w in x.words %}<button type="button" class="say-btn word" data-say="{{ w }}">{{ w }}</button>{% endfor %}</div>
+</section>
+{% elif not is_letter and x.examples %}
+<section class="card">
+  <h2>أَمْثِلَةٌ</h2>
+  <div class="say-row">{% for w in x.examples %}<button type="button" class="say-btn word" data-say="{{ w }}">{{ w }}</button>{% endfor %}</div>
 </section>
 {% endif %}
 <nav class="pager">
