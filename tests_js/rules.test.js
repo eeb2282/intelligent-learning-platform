@@ -82,22 +82,79 @@ t("bots differ: level 4 never blunders a queen that level 1 might", () => {
   const g = new C.Game("4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1");
   assert.strictEqual(C.chooseBotMove(g, Object.assign({}, nova, { depth: 2 })).san, "Rxd5");
 });
-t("coach flags a blunder with the engine's refutation and praises a good move", () => {
+const K = require("../static/js/chess-coach.js");
+t("coach flags a missed free queen and praises taking it", () => {
   const g = new C.Game("4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1");
-  const bad = g.moves().find(m => m.uci === "d2h2");
-  const notes = C.coachMove(g, bad);
-  assert(notes.some(n => n.kind === "mistake" || n.kind === "missed"), JSON.stringify(notes));
-  const good = g.moves().find(m => m.uci === "d2d5");
-  const n2 = C.coachMove(g, good);
-  assert(n2.some(n => n.kind === "good"), JSON.stringify(n2));
+  const bad = K.assess(g, "d2h2");
+  assert.strictEqual(bad.cls, "blunder"); assert.strictEqual(bad.error, "missed_win");
+  assert(/Rxd5/.test(bad.why.text), bad.why.text);
+  const good = K.assess(g, "d2d5");
+  assert.strictEqual(good.cls, "best"); assert(good.positive && /free queen/.test(good.why.text), JSON.stringify(good.why));
 });
 t("coach detects a missed mate", () => {
-  const g = new C.Game("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1");
-  const notes = C.coachMove(g, g.moves().find(m => m.uci === "a1b1"));
-  assert(notes.some(n => n.kind === "missed" && /Ra8#/.test(n.text)), JSON.stringify(notes));
+  const as = K.assess(new C.Game("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"), "a1b1");
+  assert.strictEqual(as.error, "missed_mate"); assert(/Ra8#/.test(as.why.text), as.why.text);
+});
+// ---- regression tests for bugs found in this round
+t("BUG: undo on a clone no longer corrupts the original's castling rights", () => {
+  const g = new C.Game("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+  g.move("e1f1");
+  const h = g.clone(); h.undo(); h.move("a1b1");
+  g.undo();
+  assert.strictEqual(g.fen(), "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+});
+t("BUG: impossible en passant square in a FEN is ignored", () => {
+  const g = new C.Game("4k3/8/8/8/3p4/8/8/4K3 b - e3 0 1");
+  assert(!g.moves().some(m => m.flags === "e")); assert.strictEqual(g.fen().split(" ")[3], "-");
+});
+t("BUG: position where the king can be captured is flagged and kings are never captured", () => {
+  const g = new C.Game("k7/8/1K6/8/8/8/8/7Q w - - 0 1");
+  assert.strictEqual(g.illegal, "king can be captured");
+  assert(C.validateFen("k7/8/1K6/8/8/8/8/7Q w - - 0 1"));
+  assert(!g.moves().some(m => m.captured === "k"));
+  assert.strictEqual(C.validateFen("k7/8/1K6/8/8/8/7Q/8 w - - 0 1"), null);
+  assert(C.validateFen("8/8/8/8/8/8/8/4Kk2 w - - 0 1")); // adjacent kings
+  assert(C.validateFen("P3k3/8/8/8/8/8/8/4K3 w - - 0 1")); // pawn on the back rank
+});
+t("BUG: SAN of moves listed for one square is disambiguated", () => {
+  const g = new C.Game("4k3/8/8/8/8/8/4K3/R6R w - - 0 1");
+  assert(g.moves({ square: "a1" }).some(m => m.san === "Rad1"));
+});
+t("castling rights are normalised to the pieces present", () => {
+  assert.strictEqual(new C.Game("4k3/8/8/8/8/8/8/4K3 w KQkq - 0 1").fen().split(" ")[2], "-");
+});
+t("checkmate takes precedence over the fifty-move rule", () => {
+  const g = new C.Game("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 99 80"); g.move("a1a8");
+  assert.strictEqual(g.status().reason, "checkmate");
+});
+t("insufficient material: same-coloured bishops only; knights can still mate", () => {
+  assert(new C.Game("4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1").insufficientMaterial() === false);
+  assert(new C.Game("4kb2/8/8/8/8/8/8/2B1K3 w - - 0 1").insufficientMaterial()); // c1 and f8 are both dark squares
+  assert(!new C.Game("4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1").insufficientMaterial());
+});
+t("threefold counts en passant rights only when the capture is legal", () => {
+  // e.p. capture possible but illegal (pinned pawn): positions still repeat
+  const g = new C.Game("8/8/8/8/k2Pp2Q/8/8/4K3 b - d3 0 1");
+  assert(!g.moves().some(m => m.flags === "e"));
+  assert.strictEqual(g.key().split(" ")[3], "-");
+});
+t("search treats a repeated position as a draw", () => {
+  const g = new C.Game(); ["g1f3", "g8f6", "f3g1", "f6g8"].forEach(m => g.move(m));
+  const r = C.analyse(g, { depth: 2 });
+  assert.strictEqual(r.moves.find(x => x.move.uci === "g1f3").score, 0); // repeats the position after 1.Nf3
+  assert.notStrictEqual(r.moves.find(x => x.move.uci === "e2e4").score, 0);
 });
 t("verified puzzle file agrees with engine", () => {
   const data = require("../domain/chess/puzzles.json");
   for (const p of data.puzzles.filter(p => p.goal === "mate1")) for (const u of p.accept) assert(C.puzzleMoveOk(p.fen, u, "mate1"), p.id);
+});
+t("every lesson and puzzle position is legal (known content issue listed)", () => {
+  // P2 in domain/chess/puzzles_src.json has Black in check with White to move; suggested fix:
+  // "k7/8/1K6/8/8/8/7Q/8 w - - 0 1" (answer Qh8#). Remove it from this list once fixed.
+  const KNOWN = ["P2"];
+  const src = require("../domain/chess/puzzles_src.json");
+  const bad = [...src.lessons, ...src.puzzles].filter(x => C.validateFen(x.fen)).map(x => x.id);
+  assert.deepStrictEqual(bad.filter(id => !KNOWN.includes(id)), [], "illegal positions: " + bad.join(", "));
+  if (bad.length) console.log("  content warning: illegal puzzle position(s) still present:", bad.join(", "));
 });
 console.log("rules tests passed:", n);

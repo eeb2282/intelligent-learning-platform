@@ -13,6 +13,7 @@ from accounts.access import learner_required, learning_session_id
 
 from .. import services
 from ..banks import BANKS, PRACTICE_CORRECT_BEFORE_CHECK
+from ..curriculum_progress import TOPIC_TESTOUT_ITEMS
 from ..models import Activity, ReviewCard
 
 DONE = ("independent", "retained", "transferable")
@@ -72,9 +73,13 @@ def practice(request, bank_key, level):
     card = None
     if data.get("card"):
         card = get_object_or_404(ReviewCard, pk=data.get("card"), learner=learner, key=bank.card_key(level, topic))
+    if data.get("testout") == "1" and card is None:
+        return _topic_testout(request, learner, bank, level, topic, unit, skill, proj)
     phase = _phase(learner, bank, level, topic, proj)
     if card is not None:
         phase = "delayed" if proj.independent_at and (services.now() - proj.independent_at).days >= 7 else "review"
+        if proj.state not in DONE and proj.clean_correct >= TOPIC_TESTOUT_ITEMS:
+            phase = "check"  # tested out (provisional): this later check, in a new session, can confirm it
     if phase == "learn" and data.get("start") != "1" and request.method != "POST":
         return render(request, "learning/practice.html", _ctx(bank, level, topic, unit, phase="learn", proj=proj,
                                                                notes=bank.notes(level, topic)))
@@ -127,9 +132,83 @@ def practice(request, bank_key, level):
         back_url=reverse("curriculum", args=["writing" if bank_key == "drill" else "arabic"])))
 
 
+# ------------------------------------------------------------------ test out of a topic
+SESSION_TOPIC_TESTOUT = "ilp_topic_testout"
+
+
+def _topic_testout(request, learner, bank, level, topic, unit, skill, proj):
+    """Test out of a mastery-gated topic: TOPIC_TESTOUT_ITEMS fresh items in a row, one try each, no explanations
+    until the end. The answers are ordinary independent-check evidence, so the topic becomes independently
+    demonstrated only if the existing mastery rule is met (e.g. an earlier session's clean checks); otherwise it is
+    'tested out (provisional)' and a delayed check is scheduled in the review queue. One miss ends the run."""
+    from django.utils.crypto import get_random_string
+    run = request.session.get(SESSION_TOPIC_TESTOUT)
+    base = dict(phase="testout", proj=proj, testout=True, back_url=reverse("curriculum", args=["writing" if bank.key == "drill" else "arabic"]),
+                testout_items=TOPIC_TESTOUT_ITEMS)
+    if proj.state in DONE:
+        return render(request, "learning/practice.html", _ctx(bank, level, topic, unit, testout_state="already", **base))
+    fresh = [x for x in bank.pool(level, topic) if not Activity.objects.filter(
+        learner=learner, subject=bank.subject, item_ref=bank.item_ref(x)).exists()]
+    if request.method == "GET" and (not run or run.get("skill") != skill or run.get("done")):
+        if request.GET.get("go") != "1":
+            state = "intro" if len(fresh) >= TOPIC_TESTOUT_ITEMS else "unavailable"
+            return render(request, "learning/practice.html", _ctx(bank, level, topic, unit, testout_state=state, **base))
+        if len(fresh) < TOPIC_TESTOUT_ITEMS:
+            return render(request, "learning/practice.html", _ctx(bank, level, topic, unit, testout_state="unavailable", **base))
+        run = {"skill": skill, "cv": "TT:" + get_random_string(6), "right": 0, "act": None, "done": False, "passed": False}
+    if run is None or run.get("skill") != skill:
+        return redirect(practice_url(bank.key, level, topic, unit, testout="1"))
+    last = None
+    if request.method == "POST" and run.get("act") and request.POST.get("act") == run["act"] and not run["done"]:
+        act = Activity.objects.filter(pk=run["act"], learner=learner, skill=skill, closed_at__isnull=True).first()
+        item = bank.find(act.item_ref.split(":", 1)[1]) if act else None
+        try:
+            choice = int(request.POST.get("choice", ""))
+        except ValueError:
+            choice = -1
+        if act and item and 0 <= choice < len(bank.text(item)[1]):
+            ok = choice == bank.text(item)[2]
+            services.record_attempt(act, {"choice": choice}, "correct" if ok else "incorrect", ok, key=f"{act.id}:0", close=True)
+            last = {"ok": ok, "prompt": bank.text(item)[0], "answer": bank.text(item)[1][bank.text(item)[2]], "explain": bank.text(item)[3]}
+            run["act"] = None
+            if ok:
+                run["right"] += 1
+                run["done"] = run["passed"] = run["right"] >= TOPIC_TESTOUT_ITEMS
+            else:
+                run["done"] = True
+    if not run["done"] and run.get("act") is None:
+        fresh = [x for x in bank.pool(level, topic) if not Activity.objects.filter(
+            learner=learner, subject=bank.subject, item_ref=bank.item_ref(x)).exists()]
+        if not fresh:
+            run["done"] = True
+        else:
+            x = fresh[0]
+            act = services.start_activity(learner, bank.subject, skill, "independent", bank.item_ref(x), bank.item_ref(x),
+                                          learning_session_id(request), run["cv"])
+            run["act"] = str(act.id)
+    request.session[SESSION_TOPIC_TESTOUT] = run
+    if run["done"]:
+        proj = services.projection(learner, bank.subject, skill)
+        if run["passed"]:
+            services.ensure_card(learner, bank.subject, bank.card_key(level, topic))
+        state = "passed" if run["passed"] else "failed"
+        base["proj"] = proj
+        return render(request, "learning/practice.html", _ctx(
+            bank, level, topic, unit, testout_state=state, last=last, confirmed=proj.state in DONE, right=run["right"],
+            learn_url=practice_url(bank.key, level, topic, unit), **base))
+    act = Activity.objects.get(pk=run["act"])
+    item = bank.find(act.item_ref.split(":", 1)[1])
+    prompt, options, _, _ = bank.text(item)
+    return render(request, "learning/practice.html", _ctx(
+        bank, level, topic, unit, testout_state="item", act=act, prompt=prompt, options=options, n=run["right"] + 1,
+        last=last, **base))
+
+
 def _ctx(bank, level, topic, unit, **kw):
     kw.update(bank=bank, level=level, topic=topic, unit=unit, rtl=bank.rtl, tid=bank.topic_id(topic),
-              start_url=practice_url(bank.key, level, topic, unit, start="1"))
+              start_url=practice_url(bank.key, level, topic, unit, start="1"),
+              testout_url=practice_url(bank.key, level, topic, unit, testout="1"))
+    kw.setdefault("testout_items", TOPIC_TESTOUT_ITEMS)
     return kw
 
 

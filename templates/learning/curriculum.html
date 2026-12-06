@@ -1,16 +1,65 @@
 {% extends "base.html" %}
 {% block title %}{{ a.title }}: curriculum{% endblock %}
 {% block content %}
+{% if run_page %}{# --- test-out / challenge run (placement/advancement) --- #}
+<p class="crumbs"><a href="{{ map_url }}">🗺️ Learning map</a></p>
+<section class="card narrow unit-run"{% if rtl %} dir="rtl" lang="ar"{% endif %}>
+  <p class="small muted" dir="ltr" lang="en">{% if kind == "challenge" %}Challenge set (untimed){% else %}Test out{% endif %} · {{ grade_word }} {{ unit.grade }}</p>
+  <h1>{{ unit.title }}</h1>
+  {% if unit.title_en %}<p class="small muted" dir="ltr" lang="en">{{ unit.title_en }}</p>{% endif %}
+  <div dir="ltr" lang="en">
+  {% if intro %}
+    {% if reason %}<p>{{ reason }}</p><a class="btn primary" href="{{ map_url }}">Back to the map</a>
+    {% elif kind == "challenge" %}
+      <p>{{ n }} story and challenge problems from this unit. No timer and no hints: take your time. Your score is kept as a personal best (it is separate from points).</p>
+      <a class="btn primary" href="{{ go_url }}">Start the challenge</a> <a class="btn ghost" href="{{ map_url }}">Not now</a>
+    {% else %}
+      <p>Already know this unit? Answer {{ n }} new questions on its skills. One try each, no hints, no explanations until the end.</p>
+      <p class="small muted">Get them all right and the unit counts as done on your map, so you can move on (provisional: later checks confirm it). If you miss some, you'll see exactly which skills to learn, and start there.</p>
+      <a class="btn primary" href="{{ go_url }}">Start the test-out</a> <a class="btn ghost" href="{{ map_url }}">Not now</a>
+    {% endif %}
+  {% elif result %}
+    {% if kind == "challenge" %}
+      <div class="card mastered-banner"><h2>{{ right }} of {{ of }}</h2>
+      {% if best %}<p>Personal best for this unit: <strong>{{ best.best }} of {{ best.of }}</strong> ({{ best.runs }} attempt{{ best.runs|pluralize }}).</p>{% endif %}</div>
+      <a class="btn primary" href="{{ map_url }}">Back to the map</a> <a class="btn" href="{{ go_url }}">Try a new set</a>
+    {% elif passed %}
+      <div class="card mastered-banner"><h2>⭐ {{ right }} of {{ of }}: tested out!</h2>
+      <p>This unit now counts as done on your map{% if confirm_later %} <strong>(provisional)</strong>. A later "check myself" or Review question on another day confirms it{% endif %}.</p></div>
+      <a class="btn primary" href="{{ map_url }}">Back to the map</a>
+    {% else %}
+      <h2>{{ right }} of {{ of }}. Here's what to learn next.</h2>
+      <ul class="missed-skills">{% for m in missed %}<li><a href="{{ m.url }}">{{ m.label }}</a></li>{% endfor %}</ul>
+      {% if foundation %}<p class="small">This builds on an earlier unit: <strong{% if rtl %} dir="rtl" lang="ar"{% endif %}>{{ foundation.title }}</strong>. It's suggested first on your map.</p>{% endif %}
+      {% if missed %}<a class="btn primary" href="{{ missed.0.url }}">Start here: {{ missed.0.label }}</a>{% endif %} <a class="btn ghost" href="{{ map_url }}">Back to the map</a>
+    {% endif %}
+  {% else %}
+    {% if feedback %}<p class="feedback {% if feedback.ok %}fb-correct{% else %}fb-incorrect{% endif %} small" role="status">{% if kind == "challenge" %}{% if feedback.ok %}Right!{% else %}Not this time. The answer was {{ feedback.answer }}.{% endif %}{% else %}Answer saved.{% endif %}</p>{% endif %}
+    <p class="small muted">Question {{ n }} of {{ total }} · one try · no hints</p>
+    {% if spec_view.context %}<blockquote class="passage-mini"><strong>{{ spec_view.title }}</strong><br>{% for s in spec_view.context %}{{ s }} {% endfor %}</blockquote>{% endif %}
+    <h2 class="prompt"{% if spec_view.rtl %} dir="rtl" lang="ar"{% endif %}>{% if spec_view.math %}{{ spec_view.item.prompt }}{% else %}{{ spec_view.prompt }}{% endif %}</h2>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="run" value="{{ run.cv }}"><input type="hidden" name="idx" value="{{ run.idx }}"><input type="hidden" name="unit" value="{{ unit.id }}"><input type="hidden" name="kind" value="{{ kind }}">
+      {% if spec_view.math %}{% include "learning/_math_input.html" with item=spec_view.item svg=spec_view.svg skill=spec_view.skill closed=False %}
+      {% else %}<fieldset class="choices"{% if spec_view.rtl %} dir="rtl" lang="ar"{% endif %}><legend class="sr">Choose one</legend>{% for o in spec_view.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>{% endif %}
+      <button class="btn primary" type="submit">Check</button>
+    </form>
+  {% endif %}
+  </div>
+</section>
+{% else %}
 <header class="cur-head">
   <p class="crumbs"><a href="{% url a.url %}">{{ a.icon }} {{ a.title }}</a></p>
   <h1>Your learning map</h1>
   <p class="muted">Every unit from {{ grade_word }} 1 to {{ grade_word }} 6. Ticks show what you've finished. You can open any unit.</p>
 </header>
 
+{% if moved %}<section class="card mastered-banner"><h2>Moved up to {{ grade_word }} {{ moved }} (parent approved).</h2><p>Earlier units stay open. If something from an earlier grade is missed later, it will be suggested first.</p></section>{% endif %}
 {% if promoted %}<section class="card mastered-banner"><h2>🚀 Level up! Welcome to {{ grade_word }} {{ promoted }}.</h2><p>You finished every unit of the last one. Your new units are below.</p></section>{% endif %}
 {% if map.next %}
 <section class="card next-unit">
-  <p class="small muted">Next up</p>
+  <p class="small muted">{% if map.prereq %}Strengthen first{% else %}Next up{% endif %}</p>
+  {% if map.prereq %}<p class="small">An earlier foundation for “{{ map.prereq.because }}”. Already know it? Test out of it.</p>{% endif %}
   <h2>{{ map.next.unit.title }}</h2>
   <p>{{ map.next.unit.summary }}</p>
   <a class="btn primary" href="{{ map.next_url }}">{% if map.next.done %}Carry on{% else %}Start{% endif %}</a>
@@ -34,13 +83,17 @@
       <ol class="steps-list">
         {% for s in row.steps %}
         <li class="step-{{ s.state }}">
-          <span class="step-icon" aria-hidden="true">{% if s.state == "done" %}✓{% elif s.state == "started" %}◐{% else %}○{% endif %}</span>
+          <span class="step-icon" aria-hidden="true">{% if s.state == "done" %}✓{% elif s.state == "tested" %}☑{% elif s.state == "started" %}◐{% else %}○{% endif %}</span>
           <a href="{{ s.url }}">{% if s.kind == "topic" %}{{ s.label }} <span class="small muted" dir="ltr" lang="en">· master it</span>{% elif s.bulk %}{{ s.total }} {% if rtl and s.names.1 %}{{ s.names.1 }}{% else %}{{ s.names.0 }}{% endif %}{% if s.done %} <span class="small muted" dir="ltr">({{ s.done }}/{{ s.total }})</span>{% endif %}{% else %}{{ s.label }}{% endif %}</a>
           <span class="sr">{{ s.state }}</span>
         </li>
         {% endfor %}
       </ol>
       <progress max="{{ row.total }}" value="{{ row.done }}" aria-label="Unit progress">{{ row.pct }}%</progress>
+      <p class="unit-actions small" dir="ltr" lang="en">
+        {% if row.tested_out %}<span class="tag tested-tag">tested out (provisional)</span>{% elif not row.complete and row.unit.id in testable %}<a href="?testout={{ row.unit.id }}">Test out</a>{% endif %}
+        {% if academy == "math" and row.complete %}<a href="?challenge={{ row.unit.id }}">Challenge set</a>{% for uid, b in bests.items %}{% if uid == row.unit.id %} <span class="tag">best {{ b.best }}/{{ b.of }}</span>{% endif %}{% endfor %}{% endif %}
+      </p>
     </article>
   {% endfor %}
   </div>
@@ -48,4 +101,17 @@
 {% empty %}
 <p class="card">The curriculum for this academy is being prepared.</p>
 {% endfor %}
+
+{% if can_move_up %}
+<details class="card move-up">
+  <summary>Move up early (needs a parent)</summary>
+  <p class="small">Starts the map at {{ grade_word }} {{ map.start|add:1 }}. Earlier units stay open and are not marked done; anything missed from them later is suggested first.</p>
+  {% if move_error %}<p class="feedback fb-incorrect small" role="alert">{{ move_error }}</p>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="move_up">
+    <label>Parent password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Approve move up</button>
+  </form>
+</details>
+{% endif %}
+{% endif %}
 {% endblock %}

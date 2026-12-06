@@ -10,7 +10,7 @@
     <button class="btn primary" type="submit">Next</button>
   </form>
   <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="defer"><button class="linklike small" type="submit">Skip for now. I'll start with lessons.</button></form>
-  <p class="small muted">No hints here; this just helps choose a good starting point. The result is provisional.</p>
+  <p class="small muted">No hints here, and it's fine not to know. Questions get easier or harder as you go; this only helps choose where to start. The result is provisional.</p>
 </section>
 {% endblock %}
-{% block scripts %}{% load static %}<script src="{% static 'js/numberline.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/numberline.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}

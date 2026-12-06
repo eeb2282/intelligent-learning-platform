@@ -365,3 +365,88 @@ progress::-moz-progress-bar { background: var(--accent, var(--sky)); border-radi
 .examples { font-size: 1.15rem; line-height: 1.7; }
 .mastered-banner { border: 3px solid var(--sun); text-align: center; }
 .stage-body { padding: 0 1.1rem 1.1rem; }
+
+/* ===== Arabic Read-to-Me controls and parent Voice check (static/js/arabic.js; output audio only) ===== */
+.tts { flex-direction: column; align-items: stretch; }
+.tts-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.tts-rate, .tts-voice { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.tts-rate-box { display: inline-flex; align-items: center; gap: .35rem; }
+.tts-rate-box input[type=range] { inline-size: 9rem; accent-color: var(--accent); }
+.tts-rate-box output { min-inline-size: 3.2em; font-variant-numeric: tabular-nums; }
+.tts-voice select { max-inline-size: 100%; min-block-size: 2.2rem; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; font: inherit; padding: .2rem .4rem; }
+.tts-note { margin: .2rem 0 0; }
+.tts-net { background: var(--warn-bg); border-radius: var(--r-sm); padding: .4rem .6rem; }
+.tts-help { background: var(--warn-bg); border-radius: var(--r-sm); padding: .5rem .8rem; }
+.tts-help ul { margin: .3rem 0 0; padding-inline-start: 1.2rem; }
+.tts [data-tts-play][aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent-soft); }
+.say-inline { font-size: 1rem; line-height: 1; background: var(--accent-soft); border: 0; border-radius: 99px; padding: .3rem .45rem; cursor: pointer; vertical-align: middle; }
+.say-inline:hover { background: #FFF0B3; }
+.is-speaking { background: #FFF0B3 !important; outline: 2px solid var(--sun-deep); outline-offset: 1px; }
+.ar-text .w.speaking { outline: 2px solid var(--sun-deep); }
+[dir=rtl] .ar-sent.reading { box-shadow: inset -4px 0 0 var(--accent); }  /* bar on the start (right) edge */
+.voice-check summary { cursor: pointer; }
+.vc-group { border-block-start: 1px solid var(--line); padding-block: .6rem; }
+.vc-group h3 { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .2rem 0; font-size: 1.05rem; }
+.vc-items { list-style: none; padding: 0; margin: .3rem 0; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.vc-items li { display: flex; align-items: center; gap: .5rem; }
+@media (prefers-reduced-motion: reduce) { .is-speaking, .w.speaking { transition: none; } }
+/* ===== end Arabic Read-to-Me ===== */
+
+
+/* ---- Writing: sentence-by-sentence feedback (domain/writing/sentences.py) ---- */
+.ws-annot { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ws-row { display: grid; gap: 4px 14px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); }
+@media (min-width: 760px) { .ws-row { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.ws-sent { white-space: pre-wrap; font-size: 1.05rem; line-height: 1.6; padding: 2px 4px; border-radius: 6px; }
+.ws-strength > .ws-sent, .ws-row.ws-strength .ws-sent { background: var(--good-bg); }
+.ws-row.ws-notice .ws-sent { background: #FFF6CC; box-shadow: inset 0 -2px 0 #E8C547; }
+.ws-notes { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; font-size: .88rem; }
+.ws-note { padding: 2px 8px; border-radius: 8px; border-inline-start: 3px solid var(--line); }
+.ws-note.ws-strength { color: var(--good); border-color: var(--good); background: none; }
+.ws-note.ws-fix { border-color: #D9822B; }
+.ws-note.ws-notice { border-color: #E8C547; }
+.ws-note.ws-try { border-color: var(--accent); color: var(--accent-deep); }
+.ws-note:not(.ws-focus) { opacity: .85; }
+.ws-note.ws-focus { font-weight: 700; opacity: 1; }
+.ws-textnote { margin: 8px 0 0; font-size: .92rem; }
+.ws-textnote.ws-strength { color: var(--good); }
+.ws-tools { padding-inline-start: 1.1rem; margin: 4px 0 10px; }
+.ws-technique { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
+.ws-technique h3 { margin: 0 0 6px; font-size: 1rem; color: var(--accent-deep); }
+.ws-ladder { margin: 6px 0; padding-inline-start: 1.3rem; display: grid; gap: 6px; }
+.ws-ladder q { font-style: italic; }
+.ws-compare ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.ws-ch { padding: 4px 10px; border-radius: 8px; }
+.ws-ch-better { background: var(--good-bg); } .ws-ch-check { background: #FFF6CC; } .ws-ch-same { background: #F1F3FA; }
+.dim-observed { color: var(--muted); }
+
+/* ===== Adaptive placement, test-out, challenge sets, move up early (placement/advancement) ===== */
+.placement-start { font-size: 1.2rem; }
+.placement-log { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.placement-log li { background: #EEF1FA; border-radius: 99px; padding: .25rem .8rem; font-size: .85rem; }
+.placement-puzzles { padding-left: 1.2rem; }
+.unit-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .4rem 0 0; }
+.unit-actions a { font-weight: 700; }
+.tested-tag { background: #FFF4D6; color: #7A5A00; }
+.missed-skills { line-height: 1.8; }
+.testout-offer { margin-top: .8rem; }
+.move-up summary { cursor: pointer; font-weight: 700; }
+.move-up form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+
+/* ===== chess coach: arrows, danger squares, retry box, game review (chess agent) ===== */
+.board { position: relative; }
+.board-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.board-arrows .arrow { stroke-width: .16; stroke-linecap: round; opacity: .85; }
+.board-arrows .arrow-good { stroke: #1E9E63; }
+.board-arrows .arrow-danger { stroke: #D9381E; }
+.board-arrows .arrow-head.arrow-good { fill: #1E9E63; }
+.board-arrows .arrow-head.arrow-danger { fill: #D9381E; }
+.sq.danger-sq { box-shadow: inset 0 0 0 4px #D9381E; }
+.sq.danger-sq::before { content: "!"; position: absolute; top: 2px; inset-inline-end: 4px; font: 800 12px var(--font); color: #D9381E; text-shadow: none; }
+.retry { margin: 10px 0; border: 2px solid #E2541B; }
+.retry .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-review { margin-top: 14px; }
+.review-list li { display: block; }
+.review-list li strong { font-family: var(--font-display); }
+.review-list .btn { margin-top: 6px; }
+/* ===== end chess coach ===== */

@@ -17,6 +17,9 @@
   </div>
 </details>
 {% endfor %}
+{% if recurring %}<section class="card"><h2>Things to practise</h2>
+<p class="small muted">From the reviews of your recent games (last 30 days).</p>
+<ul>{% for r in recurring %}<li><strong>{{ r.label }}</strong> ({{ r.count }}×){% if r.puzzle %}: <a href="{% url 'chess_puzzle' 'puzzles' r.puzzle.id %}">practise “{{ r.puzzle.title }}”</a>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 <section class="card"><h2>Skills</h2><ul class="skills">{% with p=proj|get:"rules" %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> Rules and piece movement</li>{% endwith %}
 {% for m in motifs %}{% with p=proj|get:m %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> {{ m|motif_label }}</li>{% endwith %}{% endfor %}</ul></section>
 {% if games %}<section class="card"><h2>Recent games</h2><ul>{% for g in games %}<li>{{ g.created_at|date:"j M" }} vs {{ g.bot }}: {{ g.result }} ({{ g.reason }})</li>{% endfor %}</ul></section>{% endif %}

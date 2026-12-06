@@ -3,11 +3,12 @@
 {% block content %}
 <h1>{{ UI.vocab }}</h1>
 {% include "learning/arabic/_nav.html" %}
+{% include "learning/arabic/_tts.html" with rate="0.8" %}
 {% if unit_title %}<h2>{{ unit_title }}</h2>{% endif %}
 <p class="small" dir="ltr">Study the words, then practise them in <a href="{% url 'review' %}">Review</a>: you'll type each word from its meaning.</p>
 <div class="vocab-grid">
 {% for w, bare, d, ex in vocab %}
-  <article class="card vocab"><h2><button type="button" class="w big-word" data-say="{{ w }}">{{ w }} 🔊</button></h2><p>{{ d }}</p><p class="small"><button type="button" class="w" data-say="{{ ex }}">{{ ex }} 🔊</button></p></article>
+  <article class="card vocab"><h2><button type="button" class="w big-word" data-say="{{ w }}">{{ w }}<span aria-hidden="true"> 🔊</span></button></h2><p>{{ d }}</p><p class="small"><button type="button" class="w" data-say="{{ ex }}">{{ ex }}<span aria-hidden="true"> 🔊</span></button></p></article>
 {% endfor %}
 </div>
 {% endblock %}

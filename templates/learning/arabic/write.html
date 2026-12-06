@@ -3,9 +3,10 @@
 {% block content %}
 <h1>{{ UI.writing }}</h1>
 {% include "learning/arabic/_nav.html" %}
+{% include "learning/arabic/_tts.html" with rate="0.8" %}
 <section class="card">
   <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ prompt.id }}"><input type="hidden" name="unit" value="{{ unit }}"><p class="small muted">{{ si|add:1 }} / {{ total }}</p>
-    <label class="prompt" for="t">{{ prompt.prompt }}</label>
+    <label class="prompt" for="t">{{ prompt.prompt }}</label> <button type="button" class="say-inline" data-say="{{ prompt.prompt }}" aria-label="اِسْتَمِعْ"><span aria-hidden="true">🔊</span></button>
     <textarea id="t" name="text" rows="3" maxlength="500" required lang="ar" dir="rtl">{{ text_value }}</textarea>
     <button class="btn primary" type="submit">{{ UI.check }}</button>
   </form>

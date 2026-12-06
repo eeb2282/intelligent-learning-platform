@@ -5,10 +5,14 @@
   overwhelm the child with unrelated corrections).
 * ``unsure`` checks are reported honestly and never counted as met.
 * No numeric grade; the stored rubric is per-dimension status + evidence.
+* Sentence-level annotations, named creative strengths, ONE technique with an
+  example on a different topic, and five separately tracked writing dimensions
+  come from ``sentences.py`` (deterministic, offline, never rewrites the text).
 """
 from dataclasses import dataclass, field
 
 from . import analyzer
+from . import sentences as S
 from .lessons import CONVENTIONS, RUBRIC_VERSION
 
 MAX_CHARS = 1500
@@ -23,6 +27,13 @@ class Feedback:
     dimensions: dict = field(default_factory=dict)
     focus_met: bool = False
     rubric: str = RUBRIC_VERSION
+    # Sentence-level layer (sentences.py). All plain JSON so it is stored with the revision.
+    sentences: list = field(default_factory=list)      # the child's own sentences + short notes beside them
+    text_notes: list = field(default_factory=list)     # whole-text observations (length variety, was/were)
+    strengths: list = field(default_factory=list)      # named creative strengths with evidence
+    technique: dict | None = None                      # ONE technique for the next step, example on another topic
+    tracking: dict = field(default_factory=dict)       # five writing dimensions, counts + met/not_yet/unsure
+    comparison: list = field(default_factory=list)     # filled by the view when this is a revision
 
 
 PRAISE = {
@@ -63,7 +74,14 @@ for _k, _v in analyzer.GOALS_EXTRA.items():
     GOALS.setdefault(_k, _v)
 
 
-def analyse(lesson, text):
+# Dimension rows are mirrored into ``dimensions`` so the existing parent dashboard
+# (which lists rev.feedback.dimensions) shows them without a template change.
+DIMENSION_KEYS = {k: f"Overall: {label}" for k, label in S.DIMENSIONS}
+for _k, _label in DIMENSION_KEYS.items():
+    analyzer.LABELS.setdefault(_label, _label)
+
+
+def analyse(lesson, text, prompt=""):
     text = (text or "")[:MAX_CHARS]
     checks = list(lesson["focus"]) + [c for c in CONVENTIONS if c not in lesson["focus"]]
     obs = {}
@@ -94,4 +112,42 @@ def analyse(lesson, text):
         fb.next_step = "You met today's goal. If you want a challenge, make one more word even more precise."
     if not fb.works:
         fb.works.append("You've made a start, and every writer starts with a draft.")
+    _sentence_layer(fb, lesson, text, obs, prompt)
     return fb
+
+
+def _sentence_layer(fb, lesson, text, obs, prompt):
+    ann = S.annotate(text, lesson["focus"])
+    fb.sentences = ann["sentences"]
+    fb.text_notes = ann["text_notes"]
+    fb.strengths = S.strengths(ann["profile"])
+    fb.tracking = S.track(ann["profile"])
+    for k, row in fb.tracking.items():
+        fb.dimensions[DIMENSION_KEYS[k]] = {"status": row["status"], "evidence": row["evidence"]}
+    # The technique follows the ONE next step: the first focus check that is not met, else the first focus check.
+    target = next((c for c in lesson["focus"] if obs[c].status != "met"), None)
+    fb.technique = S.technique(target or lesson["focus"][0], text, prompt)
+    if fb.focus_met:
+        stretch = _stretch(lesson["focus"][0], ann["profile"])
+        if stretch:
+            fb.next_step = stretch
+        if fb.technique:
+            fb.technique["stretch"] = True
+
+
+def _stretch(check, prof):
+    """When today's goal is met, the one next step is a stretch of the SAME skill."""
+    if check == "sensory_detail":
+        used = sorted(prof["senses"])
+        other = [x for x in ("sound", "smell", "touch", "taste", "sight") if x not in used]
+        if used and other:
+            return f"You met today's goal. Challenge: you used {' and '.join(used)}. Add one {other[0]} detail too."
+    if check in ("simile", "figurative"):
+        return "You met today's goal. Challenge: make a comparison nobody else would think of, that still makes sense."
+    if check == "show_not_tell":
+        return "You met today's goal. Challenge: add a second clue, such as what the character says or how their voice sounds."
+    if check == "varied_openings":
+        return "You met today's goal. Challenge: make one sentence very short (three or four words) for punch."
+    if check == "precise_verbs" and prof["weak"]:
+        return f"You met today's goal. Challenge: can '{prof['weak'][0]}' become a precise verb too?"
+    return None

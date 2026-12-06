@@ -8,11 +8,44 @@
   <p class="small muted">{{ sub.prompt }}</p>
   {% for r in revisions %}<p class="draft{% if forloop.last %} latest{% endif %}"><span class="small muted">{% if r.number == 1 %}First draft{% else %}Revision {{ r.number|add:"-1" }}{% endif %}:</span> {{ r.text }}</p>{% endfor %}
 </section>
+{% if fb.sentences %}
+<section class="card ws-annotated" aria-labelledby="ws-annot-h">
+  <h2 id="ws-annot-h">{% if latest.number == 1 %}Your writing{% else %}Your latest revision{% endif %}, sentence by sentence</h2>
+  <ol class="ws-annot">
+    {% for s in fb.sentences %}
+    <li class="ws-row ws-{{ s.mark }}">
+      <span class="ws-sent">{{ s.text }}</span>
+      {% if s.strengths or s.notes %}<ul class="ws-notes">
+        {% for st in s.strengths %}<li class="ws-note ws-strength{% if st.focus %} ws-focus{% endif %}">✓ {{ st.text }}</li>{% endfor %}
+        {% for n in s.notes %}<li class="ws-note ws-{{ n.tone }}{% if n.focus %} ws-focus{% endif %}">{{ n.text }}</li>{% endfor %}
+      </ul>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% for n in fb.text_notes %}<p class="ws-textnote ws-{{ n.tone }}">{% if n.tone == "strength" %}✓ {% endif %}{{ n.text }}</p>{% endfor %}
+  <p class="small muted">Your words are never changed. "Check" = a rule that was clearly missed. "Notice" = might be worth a look. "Idea" = something you could try. These are automatic checks, so ask a grown-up if one seems wrong.</p>
+</section>
+{% endif %}
+{% if fb.comparison %}
+<section class="card ws-compare" aria-labelledby="ws-cmp-h">
+  <h2 id="ws-cmp-h">What changed since your last draft</h2>
+  <ul>{% for c in fb.comparison %}<li class="ws-ch ws-ch-{{ c.kind }}"><strong>{{ c.dimension }}:</strong> {{ c.change }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 <section class="card feedback-card" role="status">
   <h2>What works</h2><ul>{% for w in fb.works %}<li>✅ {{ w }}</li>{% endfor %}</ul>
+  {% if fb.strengths %}<p class="small muted">Writer's tools you used:</p>
+  <ul class="ws-tools">{% for t in fb.strengths|slice:":4" %}<li><strong>{{ t.label }}</strong>: {{ t.detail }}. <span class="small muted">{{ t.why }}</span></li>{% endfor %}</ul>{% endif %}
   {% if fb.focus_met %}<p class="win">🎉 You met today's goal!</p>{% endif %}
   {% if fb.next_step %}<h2>One next step</h2><p>➡️ {{ fb.next_step }}</p>{% endif %}
   {% if fb.goal and not fb.focus_met %}<p class="goal-chip">{{ fb.goal }}</p>{% endif %}
+  {% if fb.technique %}<div class="ws-technique">
+    <h3>{% if fb.technique.stretch %}Stretch technique{% else %}Technique to try{% endif %}: {{ fb.technique.name }}</h3>
+    <p>{{ fb.technique.how }}</p>
+    <ol class="ws-ladder">{% for st in fb.technique.steps %}<li><q>{{ st.text }}</q>{% if st.changed %}<br><span class="small">What changed: {{ st.changed }}</span>{% endif %}</li>{% endfor %}</ol>
+    <p class="small">Why it works: {{ fb.technique.why }}</p>
+    <p class="small muted">{{ fb.technique.note }}</p>
+  </div>{% endif %}
   {% for u in fb.unsure %}<p class="small muted">🤔 {{ u }}</p>{% endfor %}
 </section>
 {% if hints %}<ol class="hints">{% for h in hints %}<li>💡 {{ h }}</li>{% endfor %}</ol>{% endif %}

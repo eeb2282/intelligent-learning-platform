@@ -1,10 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Done{% endblock %}
+{% block title %}Quick start check: done{% endblock %}
 {% block content %}
-<section class="card narrow">
+<section class="card narrow placement-result">
 <h1>Thanks! ✅</h1>
-<p>{{ a.title }}: starting point set{% if p.level %} ({{ p.level }}){% endif %}. It's <strong>provisional</strong> and will keep adjusting as you learn.</p>
-<p class="small muted">{{ p.coverage }}</p>
-<a class="btn primary" href="{% url a.url %}">Go to {{ a.title }}</a> <a class="btn ghost" href="{% url 'home' %}">Home</a>
+{% if grade %}
+  <p class="placement-start">{{ a.title }}: start with <strong>Grade {{ grade }} units</strong> on your learning map.</p>
+  <p><span class="tag">provisional</span> from {{ p.items }} question{{ p.items|pluralize }} · {{ p.correct }} right · confidence: {{ confidence }}</p>
+  {% if log %}
+  <ul class="placement-log" aria-label="What the check sampled">
+    {% for row in log %}<li><span>Grade {{ row.0 }} questions</span> <strong>{{ row.1 }} of {{ row.2 }}</strong></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="small muted">This is a starting point in our own Grade 1-6 curriculum, picked from a few questions. It is not a school grade, a test score or a comparison with other children. It keeps adjusting as you learn: you can test out of units you already know, and anything you miss from earlier grades is suggested first.</p>
+{% elif p.level %}
+  <p>{{ a.title }}: starting point set ({% if p.level == "beginner" %}new to chess{% elif p.level == "knows_moves" %}knows how the pieces move{% else %}{{ p.level }}{% endif %}). It's <strong>provisional</strong>.</p>
+  <p class="small muted">{{ p.coverage }}</p>
+{% else %}
+  <p class="small muted">{{ p.coverage }}</p>
+{% endif %}
+{% if puzzles %}
+  <h2>Want to try a few stage puzzles? (optional)</h2>
+  <ul class="placement-puzzles">{% for z in puzzles %}<li><a href="{{ z.url }}">{{ z.stage }} stage puzzle</a></li>{% endfor %}</ul>
+{% endif %}
+<p><a class="btn primary" href="{{ curriculum_url }}">Open my learning map</a> <a class="btn" href="{% url a.url %}">Go to {{ a.title }}</a> <a class="btn ghost" href="{% url 'home' %}">Home</a></p>
+{% if grade %}<p class="small"><a href="{% url 'placement' subject %}?start=1">Take the quick start check again</a></p>{% endif %}
 </section>
 {% endblock %}

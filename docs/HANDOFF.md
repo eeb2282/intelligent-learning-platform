@@ -1,4 +1,23 @@
-# Handoff record: v0.3 (2026-12-05)
+# Handoff record: v0.4 (2026-12-06)
+
+Status: **safe local release candidate for 11 December** (synthetic data, home network only; see `docs/DEVICES.md`).
+Requirement status: `docs/CHARTER_COMPLIANCE.md`. Test logs: `docs/test-logs/2026-12-06/`.
+
+## What changed since v0.3
+- Maths engine compatibility checks restored: integrity, runtime and the engine's own 414-test suite run at startup
+  (`manage.py check_engine`); the site refuses to start on failure.
+- Adaptive placement across Grades 1-6 per subject; unit and topic test-out; prerequisite safety; parent-approved
+  move-up-early; untimed maths challenge sets with personal bests.
+- Writing: sentence-by-sentence notes, creative strengths, one technique per draft, draft comparison, five dimensions.
+- Arabic Read-to-Me: best local MSA voice, always vowelled, iOS-safe, honest highlighting fallback, voice-check panel.
+- Chess: engine-grounded coaching, take back, post-game review, recurring errors; 6 engine bugs fixed; perft suite,
+  fuzz, bot and coach tests; illegal puzzle P2 corrected.
+- Security and data: login lockout, parent idle timeout, password change, WAL, verified backup/restore, full export;
+  home-network mode (`scripts/run_lan.sh`).
+
+---
+
+## Previous: v0.3 (2026-12-05)
 
 Status: **complete Grade 1-6 curriculum, synthetic-data demonstration.** All content is original and unreviewed by a
 qualified teacher. Generated scope and sequence: `docs/CURRICULUM.md`.

@@ -2,13 +2,15 @@
 {% block title %}Quick start check{% endblock %}
 {% block content %}
 <section class="card narrow">
-  <p class="small muted">{{ a.title }} · question {{ n }} of up to {{ max }}</p>
-  <blockquote class="passage-mini" {% if it.rtl %}dir="rtl" lang="ar"{% endif %}>{{ it.context }}</blockquote>
+  <p class="small muted">{{ a.title }} · quick start check · question {{ n }} of up to {{ max }}</p>
+  {% if it.context %}<blockquote class="passage-mini" {% if it.rtl %}dir="rtl" lang="ar"{% endif %}>{{ it.context }}</blockquote>{% endif %}
   <form method="post" {% if it.rtl %}dir="rtl" lang="ar"{% endif %}>{% csrf_token %}
+    <input type="hidden" name="ref" value="{{ it.ref }}">
     <h2 class="prompt">{{ it.q }}</h2>
     <fieldset class="choices">{% for o in it.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>
     <button class="btn primary" type="submit">{% if it.rtl %}التَّالِي{% else %}Next{% endif %}</button>
   </form>
-  <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="defer"><button class="linklike small" type="submit">Skip for now</button></form>
+  <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="defer"><button class="linklike small" type="submit">Skip for now. I'll start with lessons.</button></form>
+  <p class="small muted">No hints here, and it's fine not to know. Questions get easier or harder as you go; this only helps choose where to start.</p>
 </section>
 {% endblock %}

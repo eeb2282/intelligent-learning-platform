@@ -3,12 +3,13 @@
 {% block content %}
 <h1>{{ UI.grammar }}</h1>
 {% include "learning/arabic/_nav.html" %}
+{% include "learning/arabic/_tts.html" with rate="0.8" %}
 <section class="card question">
   <p class="small muted">{{ g.topic }} · {{ gi|add:1 }} / {{ total }}</p>
-  <h2 class="prompt">{{ g.q }}</h2>
+  <h2 class="prompt">{{ g.q }} <button type="button" class="say-inline" data-say="{{ g.q }}" aria-label="اِسْتَمِعْ إِلَى السُّؤَالِ"><span aria-hidden="true">🔊</span></button></h2>
   <form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="try" value="{{ act.tries }}">
     <fieldset class="choices" {% if result %}disabled{% endif %}>{% for o in g.options %}<label class="choice{% if result and forloop.counter0 == g.answer %} right{% endif %}{% if result and forloop.counter0 == result.choice and not result.ok %} wrong{% endif %}"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required {% if result and forloop.counter0 == result.choice %}checked{% endif %}> {{ o }}</label>{% endfor %}</fieldset>
-    {% if result %}<div role="status" class="feedback fb-{% if result.ok %}correct{% else %}incorrect{% endif %}"><p>{% if result.ok %}{{ UI.correct }}{% else %}لَيْسَتْ هَذِهِ الْإِجَابَةَ.{% endif %} {{ g.explain }}</p></div>
+    {% if result %}<div role="status" class="feedback fb-{% if result.ok %}correct{% else %}incorrect{% endif %}"><p>{% if result.ok %}{{ UI.correct }}{% else %}لَيْسَتْ هَذِهِ الْإِجَابَةَ.{% endif %} {{ g.explain }} <button type="button" class="say-inline" data-say="{{ g.explain }}" aria-label="اِسْتَمِعْ"><span aria-hidden="true">🔊</span></button></p></div>
       {% if next_url %}<a class="btn primary" href="{{ next_url }}">التَّالِي</a>{% else %}{% if done_url %}<a class="btn primary" href="{{ done_url }}">أَحْسَنْتَ! عُدْ إِلَى الْخَرِيطَةِ</a>{% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ!</a>{% endif %}{% endif %}
     {% else %}<button class="btn primary" type="submit">{{ UI.check }}</button>{% endif %}
   </form>

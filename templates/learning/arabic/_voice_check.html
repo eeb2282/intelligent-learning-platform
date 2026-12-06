@@ -1,0 +1,18 @@
+{% comment %}Parent-facing voice check: listen only. Nothing is recorded, measured or scored.{% endcomment %}
+<details class="card voice-check" id="voice-check">
+  <summary dir="ltr" lang="en"><strong>Voice check (for parents)</strong>: does this device's Arabic voice follow the vowel marks?</summary>
+  <div dir="ltr" lang="en" class="small">
+    <p>Tap each word, or “Play all”, and listen. Choose a different voice above if this one gets them wrong. This page only lets you listen: the site cannot check pronunciation automatically, and nothing is recorded.</p>
+    <p class="muted">When a word is said on its own or at the end of a sentence, formal Arabic allows the pausal form (waqf): <span lang="ar-Latn">kitābun</span> may be said <span lang="ar-Latn">kitāb</span>. That is correct, so case endings are checked in the middle of a sentence.</p>
+  </div>
+  {% for title, listen, items in voice_check %}
+  <section class="vc-group" data-seq-group>
+    <h3 dir="ltr" lang="en">{{ title }} <button type="button" class="btn ghost small" data-say-seq><span aria-hidden="true">▶</span> Play all</button></h3>
+    <p class="small muted" dir="ltr" lang="en">{{ listen }}</p>
+    <ul class="vc-items">
+      {% for ar, tr, en in items %}<li><button type="button" class="say-btn word" data-say="{{ ar }}">{{ ar }}</button> <span class="small" dir="ltr" lang="en"><em lang="ar-Latn">{{ tr }}</em> · {{ en }}</span></li>{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  <p class="small muted" dir="ltr" lang="en">Device voices vary between makers and versions, and some ignore vowel marks or misread rare words. Read-to-Me is a helper, not a pronunciation authority: read together with your child. Recorded audio by a qualified human reader is the planned upgrade path for lesson audio.</p>
+</details>

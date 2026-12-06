@@ -41,6 +41,10 @@ class LearnerProfile(models.Model):
     reading_band = models.CharField(max_length=1, choices=READING_BANDS, default="A")
     arabic_level = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(6)],
                                                     help_text="Parent estimate of Jordanian Arabic level 1-6, one per school grade (provisional).")
+    # Per-academy curriculum starting grade (1-6) set by the quick start check, a curriculum level-up or a
+    # parent-approved "move up early". Provisional. Shape: {"math": {"grade": 4, "band": "core", "by": "placement"}}.
+    # Maths/reading entries are used only while the matching band field is unchanged (a parent edit wins).
+    start_grades = models.JSONField(default=dict, blank=True)
     goals = models.TextField(blank=True, max_length=500)
     show_harakat = models.BooleanField(default=True)
     chess_coach = models.BooleanField(default=True)

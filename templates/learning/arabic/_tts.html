@@ -1,0 +1,34 @@
+{% comment %}Read-to-Me controls (Charter §13: output audio only, no microphone). Driven by static/js/arabic.js.
+  passage=True adds play / pause / replay-sentence / stop for a whole text. rate = default speed.{% endcomment %}
+<div class="tts card" data-tts role="group" aria-label="اِقْرَأْ لِي">
+  {% if passage %}
+  <div class="tts-row">
+    <button type="button" class="btn primary" data-tts-play aria-pressed="false" data-label-play="اِقْرَأْ لِي" data-label-continue="تَابِعْ"><span aria-hidden="true">🔊</span> <span data-label>اِقْرَأْ لِي</span></button>
+    <button type="button" class="btn" data-tts-pause disabled><span aria-hidden="true">⏸</span> تَوَقَّفْ قَلِيلًا</button>
+    <button type="button" class="btn" data-tts-replay disabled><span aria-hidden="true">↻</span> أَعِدِ الْجُمْلَةَ</button>
+    <button type="button" class="btn ghost" data-tts-stop><span aria-hidden="true">⏹</span> أَوْقِفِ الْقِرَاءَةَ</button>
+  </div>
+  {% endif %}
+  <div class="tts-row tts-settings">
+    <label class="small tts-rate">السُّرْعَةُ
+      <span class="tts-rate-box" dir="ltr"><span aria-hidden="true">🐢</span><input type="range" min="0.5" max="1.2" step="0.05" value="{{ rate|default:'0.8' }}" data-tts-rate><span aria-hidden="true">🐇</span> <output data-tts-rate-out>{{ rate|default:'0.8' }}×</output></span>
+    </label>
+    <label class="small tts-voice">الصَّوْتُ
+      <select data-tts-voice><option value="">تِلْقَائِيٌّ (أَفْضَلُ صَوْتٍ مُتَاحٍ)</option></select>
+    </label>
+    <a class="small" href="{% url 'arabic_letters' %}#voice-check" dir="ltr" lang="en">Voice check (for parents)</a>
+  </div>
+  <p class="small muted tts-note" data-tts-mode dir="ltr" lang="en" aria-live="polite" hidden></p>
+  <p class="small tts-note tts-net" data-tts-netnote dir="ltr" lang="en" hidden>This is an online voice: the text being read aloud (lesson text only) is sent to the device maker's speech service to make the sound. Nothing is recorded. Choose a voice marked “on this device” to keep it offline.</p>
+  <p class="small muted tts-note" data-tts-status dir="ltr" lang="en" role="status" hidden></p>
+  <div class="small tts-help" data-tts-help dir="ltr" lang="en" hidden>
+    <p><strong>Add a free Arabic voice to this device</strong> (names and menus vary a little by version):</p>
+    <ul>
+      <li data-platform="apple"><strong>iPhone / iPad:</strong> Settings › Accessibility › Spoken Content › Voices › Arabic, then download a voice. If you still hear nothing, check the volume and the silent switch.</li>
+      <li data-platform="apple"><strong>Mac:</strong> System Settings › Accessibility › Spoken Content › System voice › Manage Voices… › Arabic, then tick a voice to download it.</li>
+      <li data-platform="windows"><strong>Windows:</strong> Settings › Time &amp; language › Speech › Manage voices › Add voices › Arabic, then install.</li>
+      <li data-platform="android"><strong>Android:</strong> Settings › Accessibility › Text-to-speech, then install Arabic voice data.</li>
+      <li data-platform="all">Then close and reopen the browser and reload this page.</li>
+    </ul>
+  </div>
+</div>

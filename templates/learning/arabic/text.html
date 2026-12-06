@@ -4,19 +4,15 @@
 <p><a href="{% url 'arabic_home' %}">→ {{ UI.texts }}</a></p>
 {% include "learning/arabic/_nav.html" %}
 <h1>{{ t.title }}</h1>
-<div class="tts card" data-tts>
-  <button type="button" class="btn primary" data-tts-play>🔊 {{ UI.read_to_me }}</button>
-  <button type="button" class="btn" data-tts-stop>⏹ {{ UI.stop }}</button>
-  <label class="small">{{ UI.speed }} <input type="range" min="0.5" max="1.2" step="0.1" value="0.8" data-tts-rate></label>
-  <p class="small muted" data-tts-status dir="ltr" hidden></p>
-</div>
+{% include "learning/arabic/_tts.html" with passage=True rate="0.8" %}
+<p class="small muted" dir="ltr" lang="en">Tap any word to hear it. The voice always reads the fully vowelled text, even when the vowel marks are hidden.</p>
 <article class="ar-text" data-tts-text>
 {% for s in sentences %}<p class="ar-sent{% if s.highlight %} reread{% endif %}" data-sentence="{{ s.text }}">{% for tok in s.tokens %}{{ tok.lead }}<button type="button" class="w{% if tok.gloss %} has-gloss{% endif %}" data-say="{{ tok.t }}"{% if tok.gloss %} data-def="{{ tok.gloss.1 }}" data-ex="{{ tok.gloss.2 }}"{% endif %}>{{ tok.t }}</button>{{ tok.trail }}{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endfor %}
 </article>
 <div class="gloss card" data-gloss hidden><p class="gloss-def"></p><p class="gloss-ex small"></p></div>
 <section class="card question">
   <p class="small muted">{{ UI.questions }}: {{ qi|add:1 }} / {{ t.questions|length }}</p>
-  <h2 class="prompt">{{ q.q }}</h2>
+  <h2 class="prompt">{{ q.q }} <button type="button" class="say-inline" data-say="{{ q.q }}" aria-label="اِسْتَمِعْ إِلَى السُّؤَالِ"><span aria-hidden="true">🔊</span></button></h2>
   <form method="post">{% csrf_token %}<input type="hidden" name="q" value="{{ qi }}"><input type="hidden" name="try" value="{{ act.tries }}">
     <fieldset class="choices" {% if closed %}disabled{% endif %}>{% for o in q.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>
     {% if result %}<div class="feedback fb-{{ result.status }}" role="status"><p>{{ result.message }}</p></div>{% endif %}

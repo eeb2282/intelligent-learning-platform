@@ -16,4 +16,4 @@
   <aside class="side card"><ol class="feed" data-feed aria-live="polite"></ol><a class="btn primary" href="{% if next_url %}{{ next_url }}{% else %}{% url 'chess_home' %}{% endif %}" data-next hidden>{{ next_label }}</a></aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}\"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}\"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}

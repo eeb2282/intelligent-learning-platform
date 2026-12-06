@@ -492,3 +492,517 @@ class MathChoiceItemTests(Base):
         self.assertEqual(r.status_code, 200)
         att = Attempt.objects.filter(activity=act).latest("created_at")
         self.assertTrue(att.correct, code)
+
+
+class ArabicReadToMeTests(Base):
+    """Read-to-Me (Charter §13): output audio only, controls on every Arabic page, parent voice check,
+    fully vowelled speech text, and no microphone / speech-input APIs anywhere in templates or JS."""
+
+    FORBIDDEN = ("getUserMedia", "SpeechRecognition", "webkitSpeechRecognition", "MediaRecorder")
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.younger)
+
+    def _assert_csp_clean(self, r):
+        import re
+        html = r.content.decode()
+        self.assertIsNone(re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), "inline script")
+        self.assertIsNone(re.search(r"\sstyle=", html), "inline style attribute")
+        self.assertIsNone(re.search(r"\son[a-z]+=", html), "inline event handler")
+        for bad in self.FORBIDDEN:
+            self.assertNotIn(bad, html)
+        self.assertIn("microphone=()", r["Permissions-Policy"])
+
+    def _assert_controls(self, r):
+        self.assertEqual(r.status_code, 200)
+        for marker in ("data-tts-rate", 'min="0.5"', 'max="1.2"', "data-tts-voice", "data-tts-netnote", "data-tts-help",
+                       "Spoken Content", "Time &amp; language", "js/arabic.js", "#voice-check"):
+            self.assertContains(r, marker)
+        self._assert_csp_clean(r)
+
+    def test_text_page_has_full_passage_controls(self):
+        r = self.client.get(reverse("arabic_text", args=["AR1"]))
+        self._assert_controls(r)
+        for marker in ("data-tts-play", "data-tts-pause", "data-tts-replay", "data-tts-stop", "data-tts-mode", 'class="w', "data-sentence="):
+            self.assertContains(r, marker)
+        self.assertContains(r, 'data-say="' + arabic.get_text("AR1")["questions"][0]["q"])
+
+    def test_speech_text_stays_vowelled_when_harakat_hidden(self):
+        self.younger.show_harakat = False
+        self.younger.save()
+        r = self.client.get(reverse("arabic_text", args=["AR1"]))
+        self.assertContains(r, "no-harakat")
+        first = arabic.get_text("AR1")["sentences"][0]
+        self.assertContains(r, 'data-sentence="%s"' % first)
+        from domain.arabic.text import strip_harakat
+        self.assertNotEqual(first, strip_harakat(first))  # the spoken text really carries harakat
+
+    def test_vocab_letters_letter_grammar_order_write_have_controls(self):
+        pages = [reverse("arabic_vocab"), reverse("arabic_letters"), reverse("arabic_letter", args=[arabic.LETTERS[0]["id"]]),
+                 reverse("arabic_letter", args=[arabic.HARAKAT_LESSONS[0]["id"]]),
+                 reverse("arabic_grammar") + "?id=" + arabic.GRAMMAR[0]["id"], reverse("arabic_order"), reverse("arabic_write")]
+        for url in pages:
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self._assert_controls(r)
+        self.assertContains(self.client.get(reverse("arabic_vocab")), "data-say=")
+        r = self.client.get(reverse("arabic_grammar") + "?id=" + arabic.GRAMMAR[0]["id"])
+        self.assertContains(r, 'data-say="' + r.context["g"]["q"])
+
+    def test_voice_check_panel(self):
+        r = self.client.get(reverse("arabic_letters"))
+        self.assertContains(r, 'id="voice-check"')
+        for w in ("كَتَبَ", "كُتِبَ", "كُتُبٌ", "عَلِمَ", "عَلَّمَ", "الشَّمْسُ", "الْقَمَرُ"):
+            self.assertContains(r, 'data-say="%s"' % w)
+        for sentence in ("قَرَأْتُ كِتَابًا مُفِيدًا.", "نَظَرْتُ فِي كِتَابٍ جَمِيلٍ."):  # tanween checked mid-sentence
+            self.assertContains(r, 'data-say="%s"' % sentence)
+        self.assertContains(r, "data-say-seq")
+        self.assertContains(r, "Device voices vary")
+        self.assertContains(r, "Recorded audio by a qualified human reader")
+        self.assertContains(r, "cannot check pronunciation automatically")
+
+    def test_arabic_practice_page_has_tap_to_hear_but_english_drill_does_not(self):
+        from .banks import BANKS
+        from .views.practice import practice_url
+        topic = BANKS["argrammar"].topics(1)[0]
+        r = self.client.get(practice_url("argrammar", 1, topic, start="1"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'class="say-inline" data-say=')
+        self.assertContains(r, "js/arabic.js")
+        self.assertContains(r, "data-tts-voice")
+        self._assert_csp_clean(r)
+        drill = BANKS["drill"]
+        r = self.client.get(practice_url("drill", 1, drill.topics(1)[0], start="1"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "js/arabic.js")
+        self.assertNotContains(r, "data-tts-voice")
+
+    def test_no_microphone_apis_in_templates_or_static_js(self):
+        from pathlib import Path
+        from django.conf import settings
+        base = Path(settings.BASE_DIR)
+        files = list((base / "templates").rglob("*.html")) + list((base / "static" / "js").rglob("*.js"))
+        self.assertTrue(any(f.name == "arabic.js" for f in files))
+        for f in files:
+            src = f.read_text(encoding="utf-8", errors="ignore")
+            for bad in self.FORBIDDEN:
+                self.assertNotIn(bad, src, f"{bad} in {f.relative_to(base)}")
+
+
+class PlacementAdvancementTests(Base):
+    """Adaptive placement across Grades 1-6, test-out, prerequisite safety, move up early and challenge sets."""
+
+    GRADE_CLAIMS = ("grade level", "grade-level", "grade equivalent", "grade-equivalent", "working at grade", "percentile")
+
+    def _math_answer(self, correct):
+        st = Placement.objects.get(learner=self.learner, subject="math").state
+        act = Activity.objects.get(pk=st["current"])
+        it = dmath.item(act.item_ref)
+        if it.kind == "choice":
+            wrong = next(v for v, _ in it.choices if v != it.answer_choice)
+            data = {"choice": it.answer_choice if correct else wrong}
+        else:
+            data = {"answer": fmt(it.answer) if correct else str(it.answer + 1000), "path": "", "tick": fmt(it.answer) if correct else "999"}
+        return self.client.post(reverse("placement", args=["math"]), {"activity": str(act.id), **data})
+
+    def _choice_answer(self, subject, correct):
+        from .views.core import _choice_from_ref
+        st = Placement.objects.get(learner=self.learner, subject=subject).state
+        it = _choice_from_ref(st["current"])
+        choice = it["answer"] if correct else (it["answer"] + 1) % len(it["options"])
+        return self.client.post(reverse("placement", args=[subject]), {"ref": st["current"], "choice": choice})
+
+    def _run(self, subject, pattern):
+        self.client.get(reverse("placement", args=[subject]))
+        r = None
+        for ok in pattern:
+            r = self._math_answer(ok) if subject == "math" else self._choice_answer(subject, ok)
+            if Placement.objects.get(learner=self.learner, subject=subject).status != "in_progress":
+                break
+        return r, Placement.objects.get(learner=self.learner, subject=subject)
+
+    def test_steps_up_while_all_right_and_stops_at_the_ceiling(self):
+        self.learner = self.older  # advanced band: starts at Grade 5
+        self.older.school_grade = "Grade 5"
+        self.older.save()
+        self.as_learner(self.older)
+        r, p = self._run("math", [True] * 10)
+        self.assertEqual([row[0] for row in p.state["log"]], [5, 6])
+        self.assertEqual((p.status, p.items, p.correct), ("provisional", 4, 4))
+        self.older.refresh_from_db()
+        self.assertEqual(self.older.start_grades["math"]["grade"], 6)
+        self.assertEqual(cp_starting_grade(self.older, "math"), 6)
+        self.assertContains(r, "provisional")
+        self.assertContains(r, "from 4 questions")
+        for bad in self.GRADE_CLAIMS:
+            self.assertNotIn(bad, r.content.decode().lower())
+
+    def test_steps_down_on_none_right_and_records_counts(self):
+        self.learner = self.younger
+        self.younger.reading_band, self.younger.school_grade = "B", "Grade 4"
+        self.younger.save()
+        self.as_learner(self.younger)
+        r, p = self._run("reading", [False, False, False, False, True, False])
+        self.assertEqual([row[:2] for row in p.state["log"]], [[4, 0], [3, 0], [2, 1]])
+        self.assertEqual(p.state["result"], 2)
+        self.assertEqual((p.items, p.correct), (6, 1))
+        self.assertIn("from 6 questions", p.coverage)
+        self.assertIn("Grades 2-4 sampled", p.coverage)
+        self.assertIn(p.state["confidence"], ("low", "moderate"))
+        self.younger.refresh_from_db()
+        self.assertEqual(cp_starting_grade(self.younger, "reading"), 2)
+        for bad in self.GRADE_CLAIMS:
+            self.assertNotIn(bad, (r.content.decode() + p.coverage + p.level).lower())
+
+    def test_budget_and_other_subjects(self):
+        self.learner = self.older
+        self.as_learner(self.older)
+        for subject in ("arabic", "writing"):
+            _, p = self._run(subject, [True, False] * 6)  # mixed result stops at the first grade
+            self.assertEqual(p.status, "provisional", subject)
+            self.assertEqual(p.items, 2, subject)
+            self.assertLessEqual(p.items, 8)
+        self.older.refresh_from_db()
+        self.assertEqual(self.older.arabic_level, 3)
+        self.assertEqual(cp_starting_grade(self.older, "writing"), self.older.start_grades["writing"]["grade"])
+
+    def test_placement_result_rule(self):
+        from .views.core import placement_result
+        self.assertEqual(placement_result([[3, 2, 2], [4, 2, 2], [5, 0, 2]]), (5, "moderate"))
+        self.assertEqual(placement_result([[3, 1, 2]])[0], 3)
+        self.assertEqual(placement_result([[2, 0, 2], [1, 0, 2]])[0], 1)
+        self.assertEqual(placement_result([[6, 2, 2]]), (6, "low"))  # too few items for more than low confidence
+
+    def test_skip_and_chess_self_report(self):
+        self.as_learner(self.younger)
+        self.client.post(reverse("placement", args=["math"]), {"action": "defer"})
+        self.assertEqual(Placement.objects.get(learner=self.younger, subject="math").status, "deferred")
+        self.assertEqual(self.client.get(reverse("math_home")).status_code, 200)  # never blocks learning
+        r = self.client.post(reverse("placement", args=["chess"]), {"level": "knows_moves"})
+        self.assertContains(r, "stage puzzle")
+
+    def _testout(self, academy, uid, correct=lambda i: True):
+        from domain import curriculum as dc
+        url = reverse("curriculum", args=[academy])
+        self.assertContains(self.client.get(url + f"?testout={uid}"), "Start the test-out")
+        r = self.client.get(url + f"?testout={uid}&go=1&new=1")
+        i = 0
+        while "run" in r.context and r.context.get("spec_view"):
+            run, view = r.context["run"], r.context["spec_view"]
+            spec = run["specs"][run["idx"]]
+            data = {"run": run["cv"], "idx": run["idx"], "unit": uid, "kind": "testout"}
+            ok = correct(i)
+            if spec["k"] == "math":
+                it = view["item"]
+                if it.kind == "choice":
+                    data["choice"] = it.answer_choice if ok else next(v for v, _ in it.choices if v != it.answer_choice)
+                else:
+                    data.update(answer=fmt(it.answer) if ok else str(it.answer + 1000), tick=fmt(it.answer) if ok else "999")
+            else:
+                if spec["k"] == "bank":
+                    from .banks import BANKS
+                    ans = BANKS[spec["bank"]].text(BANKS[spec["bank"]].find(spec["id"]))[2]
+                else:
+                    ans = reading.get(spec["pid"])["questions"][spec["qi"]]["answer"]
+                data["choice"] = ans if ok else (ans + 1) % len(view["options"])
+            r = self.client.post(url, data)
+            i += 1
+        self.assertTrue(r.context.get("result"))
+        return r
+
+    def test_unit_test_out_pass_credits_the_unit(self):
+        from . import curriculum_progress as cp
+        self.as_learner(self.older)
+        r = self._testout("math", "MA-G5-N01")
+        self.assertTrue(r.context["passed"])
+        m = cp.academy_map(self.older, "math")
+        row = next(x for g in m["grades"] for x in g["units"] if x["unit"]["id"] == "MA-G5-N01")
+        self.assertTrue(row["complete"])
+        self.assertTrue(row["tested_out"])
+        # independent evidence, but one session is not enough for independent mastery by the existing rule
+        code = dc_skills("MA-G5-N01")[0]
+        self.assertNotIn(services.projection(self.older, "math", code).state, ("independent", "retained", "transferable"))
+        self.assertFalse(Attempt.objects.filter(learner=self.older, mode="independent", assisted=True).exists())
+
+    def test_unit_test_out_fail_lists_skills_and_starts_there(self):
+        self.as_learner(self.older)
+        r = self._testout("writing", next(u["id"] for u in dc_units("writing") if u["grade"] == 5
+                                         and {x.split(":")[0] for x in u["refs"]} == {"drill"}), correct=lambda i: i != 1)
+        self.assertFalse(r.context["passed"])
+        self.assertEqual(len(r.context["missed"]), 1)
+        self.assertContains(r, "Start here")
+        self.assertIn("/practice/drill/", r.context["missed"][0]["url"])
+
+    def test_topic_test_out_needs_four_fresh_then_a_delayed_check(self):
+        from .banks import BANKS
+        from .views.practice import practice_url
+        bank = BANKS["drill"]
+        topic = bank.topics(4)[0]
+        self.as_learner(self.older)
+        url = practice_url("drill", 4, topic, testout="1")
+        self.assertContains(self.client.get(url), "Start the test-out")
+        r = self.client.get(url + "&go=1")
+        for _ in range(4):
+            act = r.context["act"]
+            item = bank.find(act.item_ref.split(":", 1)[1])
+            r = self.client.post(url, {"t": r.context["tid"], "act": act.pk, "choice": item["answer"], "testout": "1"})
+        self.assertEqual(r.context["testout_state"], "passed")
+        self.assertContains(r, "Tested out (provisional)")
+        skill = bank.skill(4, topic)
+        self.assertNotEqual(services.projection(self.older, "writing", skill).state, "independent")
+        refs = list(Activity.objects.filter(learner=self.older, skill=skill).values_list("item_ref", flat=True))
+        self.assertEqual(len(refs), len(set(refs)))  # four different, fresh items
+        card = ReviewCard.objects.get(learner=self.older, key=bank.card_key(4, topic))
+        from . import curriculum_progress as cp
+        self.assertEqual(cp.Records(self.older, "writing").topic_state("drill", 4, topic), "tested")
+        # the delayed check on another day confirms it under the existing mastery rule
+        self.clock += timedelta(days=2)
+        self.new_session()
+        r = self.client.get(practice_url("drill", 4, topic, card=card.pk))
+        self.assertEqual(r.context["phase"], "check")
+        act = r.context["act"]
+        item = bank.find(act.item_ref.split(":", 1)[1])
+        self.client.post(practice_url("drill", 4, topic), {"t": r.context["tid"], "act": act.pk, "try": 0,
+                                                          "choice": item["answer"], "card": card.pk})
+        self.assertEqual(services.projection(self.older, "writing", skill).state, "independent")
+
+    def test_topic_test_out_miss_ends_and_starts_the_lesson(self):
+        from .banks import BANKS
+        from .views.practice import practice_url
+        bank = BANKS["drill"]
+        topic = bank.topics(4)[1]
+        self.as_learner(self.older)
+        url = practice_url("drill", 4, topic, testout="1")
+        r = self.client.get(url + "&go=1")
+        act = r.context["act"]
+        item = bank.find(act.item_ref.split(":", 1)[1])
+        r = self.client.post(url, {"t": r.context["tid"], "act": act.pk, "choice": (item["answer"] + 1) % len(item["options"]), "testout": "1"})
+        self.assertEqual(r.context["testout_state"], "failed")
+        self.assertContains(r, "Start here")
+        self.assertFalse(ReviewCard.objects.filter(learner=self.older, key=bank.card_key(4, topic)).exists())
+
+    def test_prerequisite_recommended_after_a_miss_when_placed_high(self):
+        from . import curriculum_progress as cp
+        from .views import math as math_views
+        cp.set_start_grade(self.older, "math", 5, "placement")
+        self.as_learner(self.older)
+        self.answer_current(self.older, "FR_SIMPLIFY", "independent", correct=False)  # Grade 5; needs FR_EQ (4), DIV (3)
+        gaps = cp.math_gaps(self.older)
+        self.assertIn(("FR_EQ", "FR_SIMPLIFY"), gaps)
+        rec = math_views.recommend(self.older)
+        self.assertIn(rec.code, {g for g, _ in gaps})
+        self.assertLess(cp.math_skill_grade(rec.code), 5)
+        m = cp.academy_map(self.older, "math")
+        self.assertIsNotNone(m["prereq"])
+        self.assertLess(m["next"]["unit"]["grade"], 5)
+
+    def test_previous_grade_unit_suggested_for_other_subjects(self):
+        from . import curriculum_progress as cp
+        u = next(x for x in dc_units("reading") if x["grade"] == 4 and cp.previous_unit("reading", x))
+        cp.set_start_grade(self.older, "reading", 4, "placement")
+        pl = Placement.objects.create(learner=self.older, subject="reading", status="provisional", state={"missed_units": [u["id"]]},
+                                      created_at=self.clock, updated_at=self.clock)
+        m = cp.academy_map(self.older, "reading")
+        self.assertEqual(m["prereq"]["row"]["unit"]["id"], cp.previous_unit("reading", u)["id"])
+        self.assertTrue(pl.pk)
+
+    def test_parent_approved_move_up_early(self):
+        from . import curriculum_progress as cp
+        self.as_learner(self.younger)
+        url = reverse("curriculum", args=["math"])
+        r = self.client.post(url, {"action": "move_up", "password": "wrong"})
+        self.assertEqual(cp.starting_grade(self.younger, "math"), 1)
+        self.assertContains(r, "needs a parent")
+        r = self.client.post(url, {"action": "move_up", "password": PW})
+        self.younger.refresh_from_db()
+        self.assertEqual(cp.starting_grade(self.younger, "math"), 2)
+        self.assertEqual(self.younger.start_grades["math"]["by"], "parent")
+        # a parent's later band edit in the profile form wins over the stored grade
+        self.younger.math_band = "core"
+        self.younger.save()
+        self.assertEqual(cp.starting_grade(self.younger, "math"), 3)
+
+    def test_level_up_by_one_grade_with_a_stored_start(self):
+        from . import curriculum_progress as cp
+        cp.set_start_grade(self.younger, "reading", 1, "placement")
+        with mock.patch.object(cp.Records, "state", return_value="done"), \
+             mock.patch.object(cp.Records, "topic_state", return_value="done"):
+            self.assertEqual(cp.maybe_promote(self.younger, "reading"), 2)
+        self.assertEqual(cp.starting_grade(self.younger, "reading"), 2)
+
+    def test_challenge_set_personal_best_is_separate_from_xp(self):
+        from . import curriculum_progress as cp
+        self.as_learner(self.older)
+        self._testout("math", "MA-G5-N01")
+        url = reverse("curriculum", args=["math"])
+        self.assertContains(self.client.get(url), "?challenge=MA-G5-N01")
+        r = self.client.get(url + "?challenge=MA-G5-N01&go=1&new=1")
+        n = 0
+        while r.context.get("spec_view"):
+            run, it = r.context["run"], r.context["spec_view"]["item"]
+            data = {"run": run["cv"], "idx": run["idx"], "unit": "MA-G5-N01", "kind": "challenge"}
+            if it.kind == "choice":
+                data["choice"] = it.answer_choice
+            else:
+                data.update(answer=fmt(it.answer) if n % 2 == 0 else "99999", tick=fmt(it.answer))
+            r = self.client.post(url, data)
+            n += 1
+        self.assertEqual(r.context["kind"], "challenge")
+        best = cp.challenge_bests(self.older)["MA-G5-N01"]
+        self.assertEqual(best["of"], 5)
+        self.assertContains(r, "Personal best")
+        self.assertFalse(services.XPEvent.objects.filter(learner=self.older, kind__icontains="challenge").exists())
+
+
+def cp_starting_grade(learner, academy):
+    from .curriculum_progress import starting_grade
+    return starting_grade(learner, academy)
+
+
+def dc_units(academy):
+    from domain import curriculum
+    return curriculum.units(academy)
+
+
+def dc_skills(uid):
+    from domain import curriculum
+    return curriculum.refs_of_kind(curriculum.unit("math", uid), "skill")
+
+
+class WritingFeedbackTests(Base):
+    """Sentence-level feedback, revision comparison and parent dimensions through the web layer."""
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.older)
+
+    def _submit(self, lid, text):
+        self.client.post(reverse("writing_lesson", args=[lid]), {"text": text, "prompt": "x"})
+        return WritingSubmission.objects.filter(learner=self.older, lesson_id=lid).latest("created_at")
+
+    def test_sentences_annotated_beside_childs_own_text(self):
+        sub = self._submit("W4", "the boy went home. He was <b>tired</b>")
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        self.assertContains(page, "sentence by sentence")
+        self.assertContains(page, "the boy went home.")
+        self.assertContains(page, "&lt;b&gt;tired&lt;/b&gt;")  # the child's text is escaped, never rendered as HTML
+        self.assertContains(page, "Check: a sentence starts with a capital letter.")
+        self.assertContains(page, "Technique to try")
+        fb = WritingRevision.objects.get(submission=sub, number=1).feedback
+        self.assertEqual([s["text"] for s in fb["sentences"]], ["the boy went home.", "He was <b>tired</b>"])
+
+    def test_revision_comparison_is_stored_and_shown(self):
+        sub = self._submit("W4", "The boy went home.")
+        self.client.post(reverse("writing_submission", args=[sub.pk]), {"action": "revise", "text": "The boy trudged home."})
+        rev = WritingRevision.objects.get(submission=sub, number=2)
+        self.assertTrue(any("'went'" in r["change"] and "'trudged'" in r["change"] for r in rev.feedback["comparison"]))
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        self.assertContains(page, "What changed since your last draft")
+
+    def test_old_feedback_without_sentence_layer_still_renders(self):
+        sub = self._submit("W5", "We went to the market.")
+        rev = WritingRevision.objects.get(submission=sub, number=1)
+        rev.feedback = {k: v for k, v in rev.feedback.items() if k not in ("sentences", "tracking", "technique", "strengths", "text_notes")}
+        rev.save()
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        self.assertContains(page, "sentence by sentence")
+
+    def test_parent_dashboard_shows_separate_dimensions_not_a_grade(self):
+        self._submit("W9", "I woke up. I ate breakfast. I went to school.")
+        s = self.client.session
+        s.pop("learner_id", None)
+        s.save()
+        self.client.post(reverse("unlock"), {"password": PW})
+        page = self.client.get(reverse("dashboard", args=[self.older.id]))
+        self.assertEqual(page.status_code, 200)
+        for label in ("Grammar &amp; punctuation", "Vocabulary", "Sentence variety", "Imagery", "Organisation"):
+            self.assertContains(page, f"Overall: {label}")
+        self.assertContains(page, "repeated start")
+
+
+class ChessCoachTests(Base):
+    """Chess coaching boundaries and recurring-error records (Charter §14)."""
+
+    MOVES = ["e4", "e5", "Qh5", "Nc6", "Qxf7+", "Kxf7", "Bc4", "d5"]
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.older)
+
+    def save(self, **kw):
+        body = {"id": "cg1", "bot": "hoot", "mode": "practice", "coached": True, "color": "w", "result": "0-1",
+                "reason": "resignation", "moves": self.MOVES}
+        body.update(kw)
+        return self.client.post(reverse("chess_save_game"), json.dumps(body), content_type="application/json")
+
+    def test_coach_is_off_in_test_games_and_on_in_practice(self):
+        test_page = self.client.get(reverse("chess_play") + "?mode=assessment")
+        self.assertContains(test_page, 'data-coach="0"')
+        self.assertNotContains(test_page, "data-retry")
+        self.assertNotContains(test_page, "data-undo")
+        practice = self.client.get(reverse("chess_play"))
+        self.assertContains(practice, 'data-coach="1"')
+        self.assertContains(practice, "data-retry-undo")
+        self.assertContains(practice, "js/chess-coach.js")
+        self.assertContains(practice, "js/chess-worker.js")
+        self.assertNotContains(practice, '\\"></script>')
+        self.older.chess_coach = False
+        self.older.save()
+        self.assertContains(self.client.get(reverse("chess_play")), 'data-coach="0"')
+
+    def test_reviewed_errors_recorded_once_and_validated(self):
+        errors = [{"ply": 4, "code": "hanging_piece", "san": "Qxf7+"},
+                  {"ply": 5, "code": "hanging_piece", "san": "Kxf7"},       # opponent's move: ignored
+                  {"ply": 2, "code": "made_up", "san": "Qh5"},             # unknown code: ignored
+                  {"ply": 99, "code": "missed_mate"},                     # outside the game: ignored
+                  {"ply": 6, "code": "missed_win", "san": "Nf3"},          # does not match the record: ignored
+                  {"ply": True, "code": "missed_win"},                    # not an int: ignored
+                  "junk"]
+        r = self.save(errors=errors)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["errors_recorded"], 1)
+        self.assertEqual(self.save(errors=errors).json()["errors_recorded"], 0)  # idempotent re-send
+        att = Attempt.objects.get(learner=self.older, subject="chess")
+        self.assertEqual((att.skill, att.misconception, att.mode, att.correct), ("game_review", "CHESS_HANGING_PIECE", "practice", False))
+        self.assertEqual(ChessGame.objects.filter(learner=self.older).count(), 1)
+        from .models import XPEvent
+        self.assertEqual(list(XPEvent.objects.filter(learner=self.older).values_list("kind", flat=True)), ["chess_game"])
+        # Game errors never count against puzzle-motif mastery.
+        self.assertEqual(services.projection(self.older, "chess", "hanging_piece").state, "not_introduced")
+
+    def test_test_game_errors_are_independent_evidence(self):
+        self.save(id="cg2", mode="assessment", errors=[{"ply": 4, "code": "hanging_piece", "san": "Qxf7+"}])
+        att = Attempt.objects.get(learner=self.older, subject="chess")
+        self.assertEqual(att.mode, "independent")
+        self.assertFalse(ChessGame.objects.get(client_id="cg2").coached)
+
+    def test_recurring_errors_shown_with_targeted_practice(self):
+        self.save(id="a", errors=[{"ply": 4, "code": "hanging_piece"}])
+        self.save(id="b", errors=[{"ply": 4, "code": "hanging_piece"}, {"ply": 6, "code": "missed_mate"}])
+        page = self.client.get(reverse("chess_home"))
+        self.assertContains(page, "Things to practise")
+        self.assertContains(page, "Left a piece where it could be taken</strong> (2×)")
+        self.assertContains(page, "Missed a checkmate</strong> (1×)")
+        hp = next(p for p in CHESS["puzzles"] if p["motif"] == "hanging_piece")
+        self.assertContains(page, reverse("chess_puzzle", args=["puzzles", hp["id"]]))
+        self.younger_page_has_none()
+
+    def younger_page_has_none(self):
+        self.as_learner(self.younger)
+        self.assertNotContains(self.client.get(reverse("chess_home")), "Things to practise")  # profile isolation
+
+    def test_parent_dashboard_labels_chess_errors(self):
+        self.save(errors=[{"ply": 4, "code": "allowed_fork"}])
+        s = self.client.session
+        s.pop("learner_id", None)
+        s.save()
+        self.client.post(reverse("unlock"), {"password": PW})
+        page = self.client.get(reverse("dashboard", args=[self.older.id]))
+        self.assertContains(page, "Chess: allowed a fork")
+
+    def test_bad_bodies_rejected_without_server_error(self):
+        url = reverse("chess_save_game")
+        self.assertEqual(self.client.post(url, "[1, 2]", content_type="application/json").status_code, 400)
+        self.assertEqual(self.save(id="m", mistakes="lots").status_code, 200)
+        self.assertEqual(self.save(id="e", errors="nope").json()["errors_recorded"], 0)

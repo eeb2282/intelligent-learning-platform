@@ -3,10 +3,7 @@
 {% block content %}
 <p><a href="{% url 'arabic_letters' %}">→ الْحُرُوفُ</a></p>
 {% include "learning/arabic/_nav.html" %}
-<div class="tts card" data-tts>
-  <label class="small">{{ UI.speed }} <input type="range" min="0.5" max="1.2" step="0.1" value="0.7" data-tts-rate></label>
-  <p class="small muted" data-tts-status dir="ltr" hidden></p>
-</div>
+{% include "learning/arabic/_tts.html" with rate="0.7" %}
 {% if is_letter %}
 <section class="card letter-hero">
   <button type="button" class="giant-letter" data-say="{{ x.name }}">{{ x.letter }}</button>
@@ -25,7 +22,7 @@
 <section class="card letter-hero">
   <h1>{{ x.title }}</h1>
   {% if x.title_en %}<p class="small muted" dir="ltr" lang="en">{{ x.title_en }}</p>{% endif %}
-  {% if x.explain %}<p class="lead">{{ x.explain }}</p>{% endif %}
+  {% if x.explain %}<p class="lead">{{ x.explain }} <button type="button" class="say-inline" data-say="{{ x.explain }}" aria-label="اِسْتَمِعْ"><span aria-hidden="true">🔊</span></button></p>{% endif %}
 </section>
 {% endif %}
 {% if is_letter and x.words %}

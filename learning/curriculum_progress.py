@@ -14,6 +14,9 @@ from . import services
 from .models import Attempt, ReviewCard
 
 DONE_STATES = {"independent", "retained", "transferable"}
+TOPIC_TESTOUT_ITEMS = 4  # fresh, unassisted, one-try items in a row needed to test out of a mastery-gated topic
+TESTOUT_PREFIX = "TO:"   # Activity.content_version of unit test-out items: "TO:<unit id>:<run>:<items in run>"
+CHALLENGE_PREFIX = "CH:"  # maths challenge sets: "CH:<unit id>:<run>:<items in run>"
 BULK_KINDS = {"vocab", "grammar", "order", "write", "drill", "puzzle"}
 SUBJECT = {"math": "math", "reading": "reading", "writing": "writing", "arabic": "arabic", "chess": "chess"}
 
@@ -40,6 +43,27 @@ class Records:
         if academy == "math":
             from domain.math.skills import SKILLS
             self.proj = services.projections(learner, "math", list(SKILLS))
+        self.passed_units, self.failed_units = testout_runs(learner, academy)
+        self.tested_out = {uid for uid in self.passed_units if self._credit_holds(uid)}
+
+    def _credit_holds(self, uid):
+        """A unit test-out stays credited while later independent evidence agrees: every maths skill / mastery-gated
+        topic in the unit is independently demonstrated or still has an unbroken run of clean independent answers."""
+        try:
+            u = curriculum.unit(self.academy, uid)
+        except KeyError:
+            return False
+        from .banks import topic_of_ref
+        for ref in u["refs"]:
+            kind, _, rid = ref.partition(":")
+            if self.academy == "math" and kind == "skill":
+                p = self.proj.get(rid)
+                if p is None or not (p.state in DONE_STATES or p.clean_correct > 0):
+                    return False
+            t = topic_of_ref(self.academy, ref)
+            if t and self.topic_state(*t) not in ("done", "tested"):
+                return False
+        return True
 
     def topic_state(self, bank_key, level, topic):
         from .banks import BANKS
@@ -47,7 +71,12 @@ class Records:
         key = (bank_key, level, topic)
         if key not in self._topics:
             p = services.projection(self.learner, bank.subject, bank.skill(level, topic))
-            self._topics[key] = "done" if p.state in DONE_STATES else ("started" if p.state != "not_introduced" else "new")
+            if p.state in DONE_STATES:
+                self._topics[key] = "done"
+            elif p.clean_correct >= TOPIC_TESTOUT_ITEMS:  # tested out (provisional): waits for a delayed check
+                self._topics[key] = "tested"
+            else:
+                self._topics[key] = "started" if p.state != "not_introduced" else "new"
         return self._topics[key]
 
     def _prefix_count(self, prefix):
@@ -165,7 +194,7 @@ def steps(academy, unit, records):
             bank_key, level, topic = t
             st = records.topic_state(bank_key, level, topic)
             out.append({"kind": "topic", "bulk": False, "label": topic, "topic_key": t, "items": 1, "names": None,
-                        "total": 1, "done": int(st == "done"), "state": st, "first_open": None,
+                        "total": 1, "done": int(st in ("done", "tested")), "state": st, "first_open": None,
                         "url": practice_url(bank_key, level, topic, unit["id"])})
             continue
         kind, _, rid = ref.partition(":")
@@ -200,8 +229,9 @@ def academy_map(learner, academy):
             st = steps(academy, u, records)
             done = sum(s["done"] for s in st)
             total = sum(s["total"] for s in st)
-            row = {"unit": u, "steps": st, "done": done, "total": total, "complete": done >= total,
-                   "pct": round(100 * done / total) if total else 0}
+            tested = u["id"] in records.tested_out
+            row = {"unit": u, "steps": st, "done": done, "total": total, "complete": done >= total or tested,
+                   "tested_out": tested and done < total, "pct": round(100 * done / total) if total else 0}
             if next_unit is None and grade >= start and not row["complete"]:
                 next_unit = row
             rows.append(row)
@@ -209,14 +239,33 @@ def academy_map(learner, academy):
         g_total = sum(r["total"] for r in rows)
         grades.append({"grade": grade, "units": rows, "done": g_done, "total": g_total,
                        "pct": round(100 * g_done / g_total) if g_total else 0})
+    by_id = {r["unit"]["id"]: r for g in grades for r in g["units"]}
+    prereq = _prerequisite_row(learner, academy, records, by_id, start)
+    if prereq:  # a missing foundation comes first (Charter §7: teach the prerequisite, then return)
+        next_unit = prereq["row"]
     next_url = None
     if next_unit:
         next_url = next((s["url"] for s in next_unit["steps"] if not s["complete"]), next_unit["steps"][0]["url"])
-    return {"grades": grades, "next": next_unit, "next_url": next_url, "start": start}
+    return {"grades": grades, "next": next_unit, "next_url": next_url, "start": start, "prereq": prereq,
+            "tested_out": records.tested_out}
+
+
+def stored_grade(learner, academy):
+    """Grade from learner.start_grades (placement, level-up or parent move-up), or None. A maths/reading entry is
+    ignored once the parent has changed that subject's band in the profile form (the parent's estimate wins)."""
+    entry = (getattr(learner, "start_grades", None) or {}).get(academy)
+    if not isinstance(entry, dict) or not isinstance(entry.get("grade"), int) or not 1 <= entry["grade"] <= 6:
+        return None
+    if academy in ("math", "reading") and getattr(learner, GRADE_FIELDS[academy][0]) != entry.get("band"):
+        return None
+    return entry["grade"]
 
 
 def starting_grade(learner, academy):
     """First grade to suggest, from the learner's current estimates (provisional)."""
+    stored = stored_grade(learner, academy)
+    if stored:
+        return stored
     if academy == "math":
         return {"early": 1, "core": 3, "advanced": 5}.get(learner.math_band, 1)
     if academy == "reading":
@@ -228,6 +277,28 @@ def starting_grade(learner, academy):
     if academy == "chess":
         return 1
     return 1
+
+
+def set_start_grade(learner, academy, grade, by):
+    """Record a new provisional starting grade for one academy (subjects stay independent of each other)."""
+    from django.utils import timezone
+    grade = max(1, min(6, int(grade)))
+    if academy == "arabic":
+        learner.arabic_level = grade
+        learner.save(update_fields=["arabic_level"])
+        return grade
+    entry = {"grade": grade, "by": by, "at": timezone.now().date().isoformat()}
+    fields = ["start_grades"]
+    if academy in ("math", "reading"):
+        field, values = GRADE_FIELDS[academy]
+        setattr(learner, field, values[grade])
+        entry["band"] = values[grade]
+        fields.append(field)
+    grades = dict(learner.start_grades or {})
+    grades[academy] = entry
+    learner.start_grades = grades
+    learner.save(update_fields=fields)
+    return grade
 
 
 def summary(learner, academy):
@@ -250,17 +321,25 @@ GRADE_FIELDS = {
     "reading": ("reading_band", {1: "A", 2: "A", 3: "B", 4: "B", 5: "C", 6: "C"}),
     "arabic": ("arabic_level", {g: g for g in range(1, 7)}),
 }
+PROMOTABLE = ("math", "reading", "arabic", "writing")
 
 
 def maybe_promote(learner, academy, m=None):
     """Move the learner's level up once every unit of their current level is complete (units are complete only
-    when their grammar topics are mastered and their activities done). Maths and reading levels span two grades,
-    so both grades must be complete. Returns the new starting grade, or None if nothing changed."""
-    if academy not in GRADE_FIELDS:
+    when their grammar topics are mastered and their activities done, or the unit was passed in a test-out).
+    With a per-grade starting point (placement, earlier level-up) the level is one grade; otherwise maths and
+    reading levels span two grades, so both grades must be complete. Returns the new starting grade, or None."""
+    if academy not in PROMOTABLE:
         return None
-    field, values = GRADE_FIELDS[academy]
-    current = getattr(learner, field)
-    span = [g for g, v in values.items() if v == current]
+    stored = stored_grade(learner, academy) if academy != "arabic" else None
+    if stored:
+        span = [stored]
+    elif academy == "writing":
+        span = [starting_grade(learner, academy)]
+    else:
+        field, values = GRADE_FIELDS[academy]
+        current = getattr(learner, field)
+        span = [g for g, v in values.items() if v == current]
     if not span or max(span) >= 6:
         return None
     m = m or academy_map(learner, academy)
@@ -268,6 +347,143 @@ def maybe_promote(learner, academy, m=None):
     if not rows or not all(r["complete"] for r in rows):
         return None
     new_grade = max(span) + 1
+    if stored or academy == "writing":
+        return set_start_grade(learner, academy, new_grade, "level_up")
+    field, values = GRADE_FIELDS[academy]
     setattr(learner, field, values[new_grade])
     learner.save(update_fields=[field])
     return new_grade
+
+
+def move_up_early(learner, academy):
+    """Parent-approved move up one grade before every unit is complete. Lower units stay open and are never
+    marked complete; a later miss on a lower-grade foundation is recommended first (prerequisite safety)."""
+    if academy not in PROMOTABLE:
+        return None
+    g = starting_grade(learner, academy)
+    if g >= 6:
+        return None
+    return set_start_grade(learner, academy, g + 1, "parent")
+
+
+# ------------------------------------------------------------ test-out, challenges, prerequisites
+def _runs(learner, academy, prefix):
+    """{unit id: [(finished_at, correct, total), ...]} for finished runs (all planned items answered)."""
+    rows = {}
+    for cv, ok, at in Attempt.objects.filter(learner=learner, subject=SUBJECT.get(academy, academy),
+                                             activity__content_version__startswith=prefix).exclude(status="invalid") \
+            .values_list("activity__content_version", "correct", "created_at"):
+        rows.setdefault(cv, []).append((at, ok))
+    out = {}
+    for cv, answers in rows.items():
+        parts = cv.split(":")
+        if len(parts) != 4 or not parts[3].isdigit():
+            continue
+        n = int(parts[3])
+        if len(answers) < n:
+            continue  # unfinished run
+        out.setdefault(parts[1], []).append((max(a for a, _ in answers), sum(1 for _, ok in answers if ok), n))
+    return out
+
+
+def testout_runs(learner, academy):
+    """(passed, failed) unit ids, judged by each unit's most recent finished test-out run."""
+    passed, failed = set(), set()
+    for uid, runs in _runs(learner, academy, TESTOUT_PREFIX).items():
+        _, right, n = max(runs)
+        (passed if right == n else failed).add(uid)
+    return passed, failed
+
+
+def challenge_bests(learner):
+    """Maths challenge personal bests: {unit id: {"best": k, "of": n, "runs": r}} (kept apart from XP)."""
+    out = {}
+    for uid, runs in _runs(learner, "math", CHALLENGE_PREFIX).items():
+        best = max(runs, key=lambda r: (r[1] / r[2], r[1]))
+        out[uid] = {"best": best[1], "of": best[2], "runs": len(runs)}
+    return out
+
+
+def math_skill_grade(code):
+    """Curriculum grade of a maths skill (first unit that teaches it)."""
+    return _math_skill_grades().get(code)
+
+
+def _math_skill_grades():
+    if not hasattr(_math_skill_grades, "cache"):
+        grades = {}
+        for u in curriculum.units("math"):
+            for c in curriculum.refs_of_kind(u, "skill"):
+                grades.setdefault(c, u["grade"])
+        _math_skill_grades.cache = grades
+    return _math_skill_grades.cache
+
+
+def math_gaps(learner, proj=None):
+    """Missing foundations for a learner placed above Grade 1 (Charter §7 prerequisite diagnosis).
+
+    A gap is a lower-grade skill (below the maths starting grade, so only assumed known) that is not independently
+    demonstrated, and that is either a prerequisite of a skill whose latest unassisted check (placement,
+    independent, test-out or challenge) was wrong, or was itself missed in such a check.
+    Returns [(gap skill code, missed skill code), ...] in the order found."""
+    from domain.math.skills import SKILLS
+    start = starting_grade(learner, "math")
+    if start <= 1:
+        return []
+    proj = proj or services.projections(learner, "math", list(SKILLS))
+    latest = {}
+    for skill, ok in Attempt.objects.filter(learner=learner, subject="math", assisted=False,
+                                            mode__in=("placement", "independent", "transfer")
+                                            ).exclude(status="invalid").order_by("created_at").values_list("skill", "correct"):
+        latest[skill] = ok
+    grade = _math_skill_grades()
+    out = []
+    for code, ok in latest.items():
+        if ok or code not in SKILLS or proj[code].state in DONE_STATES:
+            continue
+        for p in SKILLS[code].prereqs + ((code,) if grade.get(code, 1) < start else ()):
+            if (p in SKILLS and grade.get(p, 1) < start and proj[p].state not in DONE_STATES and latest.get(p) is not True
+                    and (p, code) not in out):
+                out.append((p, code))
+    return out
+
+
+def previous_unit(academy, u):
+    """The same strand's unit in the nearest lower grade (the foundation for u), or None."""
+    lower = [x for x in curriculum.units(academy) if x["grade"] < u["grade"] and x.get("strand") == u.get("strand")]
+    if not lower:
+        return None
+    top = max(x["grade"] for x in lower)
+    return [x for x in lower if x["grade"] == top][-1]
+
+
+def _prerequisite_row(learner, academy, records, by_id, start):
+    """First unfinished lower-grade foundation unit to recommend, with the reason, or None."""
+    if start <= 1 or academy == "chess":
+        return None
+    candidates = []  # (foundation unit id, why)
+    if academy == "math":
+        from domain.math.skills import SKILLS
+        for gap, missed in math_gaps(learner, records.proj):
+            u = curriculum.unit_for_ref("math", f"skill:{gap}")
+            if u:
+                candidates.append((u["id"], SKILLS[missed].title))
+    else:
+        from .models import Placement
+        missed = list(sorted(records.failed_units))
+        pl = Placement.objects.filter(learner=learner, subject=academy).first()
+        if pl and isinstance(pl.state, dict):
+            missed += [m for m in pl.state.get("missed_units", []) if m not in missed]
+        for uid in missed:
+            try:
+                u = curriculum.unit(academy, uid)
+            except KeyError:
+                continue
+            prev = previous_unit(academy, u)
+            if prev and prev["grade"] < start:
+                candidates.append((prev["id"], u.get("title_en") or u["title"]))
+    for uid, why in candidates:
+        row = by_id.get(uid)
+        if row and not row["complete"]:
+            return {"row": row, "because": why}
+    return None

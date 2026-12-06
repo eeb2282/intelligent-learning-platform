@@ -1,7 +1,7 @@
 # Master Charter v1.1: requirement-by-requirement status
 
-Snapshot: 2026-12-05 (v0.3, commit on `main`), prepared for the 11 December initial release.
-Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **In progress** (being built now for 11 Dec).
+Snapshot: 2026-12-06 (v0.4, commit on `main`), prepared for the 11 December initial release.
+Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**.
 "Tested" means an automated test exists and passes (see `docs/test-logs/`). Nothing here claims educational validation.
 
 ## §0–2 Instructions, mission, scientific integrity
@@ -27,14 +27,14 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 |---|---|---|
 | Profile records age, grade, subject placements, history, hints, attempts | Implemented | `LearnerProfile`, `Attempt`, `Placement` |
 | Subject levels independent of age/grade | Implemented | Separate maths band, reading band, Arabic level |
-| Brief adaptive placement, provisional, with confidence/coverage | **In progress** | v0.3: maths adaptive (6 items), others short. Building: adaptive across Grades 1–6 per subject with confidence shown |
+| Brief adaptive placement, provisional, with confidence/coverage | Implemented | Maths, reading, Arabic, English grammar: 2 items per grade, step up/down across Grades 1–6, max 8 per subject; result labelled provisional with items, grades sampled and confidence (never "high"); tested |
 | Placement never blocks learning; can defer | Implemented | Skippable |
 | Arabic placement samples listening | Missing | No listening items yet |
 
 ## §5 Personalisation (family hypotheses)
 | Requirement | Status | Evidence / gap |
 |---|---|---|
-| Oldest: scores, personal records, untimed challenges, advancing work | Partial / In progress | Mastery states and XP; building test-out, challenge sets and personal bests |
+| Oldest: scores, personal records, untimed challenges, advancing work | Implemented | Unit and topic test-out, untimed maths challenge sets with personal bests (separate from XP), parent-approved move-up-early |
 | Middle: evidence finding, retry same question after error | Implemented | Reading evidence selection, return-to-paragraph retry |
 | Youngest: demonstration first, small steps, visuals | Implemented | Worked examples, number lines, ten-frames, short steps |
 | Validated against observed behaviour | Missing | Requires real use (after clearance) |
@@ -78,7 +78,7 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 | Visual models, why methods work, multiple strategies | Partial | 26 diagram types, explanations; multiple strategies only in some skills |
 | Answers verified independently, equivalent forms accepted | Implemented | Tests recompute answers; checker accepts equivalent fractions/decimals |
 | Prerequisite diagnosis and remediation | Implemented | Prerequisite graph, misconception remediation links |
-| Advance beyond grade on demonstrated readiness | **In progress** | Level-up after completing a level exists; building test-out and placement-based acceleration |
+| Advance beyond grade on demonstrated readiness | Implemented | Adaptive placement, unit test-out (provisional until confirmed), prerequisite safety (missed lower-grade prerequisites recommended first), level-up |
 | Engine compatibility (ilp_core) | Implemented | Checks restored: integrity, runtime, 414-test engine suite at startup (`docs/DEVIATIONS.md`) |
 
 ## §11 English Reading
@@ -93,17 +93,17 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 | Requirement | Status | Evidence / gap |
 |---|---|---|
 | Micro-lesson loop with revision before the model | Implemented | 36 lessons; original and revision stored |
-| Sentence-level targeted feedback | **In progress** | Rule-based checks exist (27+); building sentence-by-sentence annotations and creative-writing feedback |
+| Sentence-level targeted feedback | Implemented | Sentence-by-sentence notes (Check / Notice / Idea) without rewriting the child's text; creative strengths named; one technique with an off-topic example; draft-to-draft comparison; 30-sample calibration set with no false problems on strong samples |
 | Grammar micro-skills drills | Implemented | 598 drills with mastery gate |
 | Authentic annotated K–12 samples, grade-12 exemplars | Missing | Not sourced (rights) |
 | Grading reliability vs reviewed samples | Missing | Calibration set being added; no human-rated reference set |
-| No grade equivalence; dimensions tracked separately | Partial / In progress | No grade equivalents; dimension tracking being added |
+| No grade equivalence; dimensions tracked separately | Implemented | Five dimensions (grammar & punctuation, vocabulary, sentence variety, imagery, organisation) as met / not yet / unsure with counts |
 
 ## §13 Arabic
 | Requirement | Status | Evidence / gap |
 |---|---|---|
 | MSA only; RTL; full harakat | Implemented | 72 texts, all strings pass the diacritics lint |
-| Read-to-Me: speed, replay, tap-to-hear, honest sync fallback | Implemented / **In progress** | Works with device voices; improving voice selection, iOS support and a voice-check page |
+| Read-to-Me: speed, replay, tap-to-hear, honest sync fallback | Implemented | Best local MSA voice chosen and remembered; always speaks the vowelled text; sentence splitting for iOS; play/pause/replay sentence/tap word; word highlighting only when the browser reports word timing, else sentence highlighting with a note; voice-check panel (letters page); 17 JS tests |
 | Accurate formal pronunciation verified | **Partial** | Depends on the device voice; no recorded human audio; needs reviewer verification |
 | Vocabulary with definition and example | Implemented | 456 cards |
 | Listening comprehension | Missing | Planned |
@@ -115,10 +115,10 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 |---|---|---|
 | Legal full games, bots with personalities and levels | Implemented | Perft-verified rules, 4 bots |
 | Lessons, puzzles, tactics review | Implemented | 45 lessons, 180 engine-verified puzzles, six stages |
-| Coaching with grounded explanations in a non-interactive panel; off in assessment | Partial / **In progress** | Coach panel exists; building engine-grounded blunder/missed-tactic explanations, highlights, post-game review |
+| Coaching with grounded explanations in a non-interactive panel; off in assessment | Implemented | Engine-checked comments on important moves only (blunders, missed mates, good finds), arrow and danger-square highlights, take back and try again, post-game review of 3 key moments; off in assessment; coach tests verify every explanation against the rules engine |
 | Dependable engine (e.g. Stockfish) | Deviation | Original engine; Stockfish (GPL) pending licence review |
-| Draw rules, reliability tests | Partial / **In progress** | Mate/stalemate verified; adding fuzz tests and full draw-rule coverage |
-| Track recurring errors | **In progress** | Being added |
+| Draw rules, reliability tests | Implemented | 23 perft positions exact, 300-game fuzz test (hash, undo, FEN round-trip, all five game endings), bots always legal and within ~1 s, illegal FENs rejected; 6 engine bugs found and fixed. Search does not yet use repetition detection |
+| Track recurring errors | Implemented | Error types recorded per learner; chess home lists recurring errors with a practice puzzle |
 
 ## §15 Assessment, grading, mastery
 | Requirement | Status | Evidence / gap |
@@ -139,7 +139,7 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 |---|---|---|
 | Parent-controlled accounts, server-side authorisation, profile isolation | Implemented | Tested |
 | Export, deletion, backups | Implemented | Tested; automatic backup on start |
-| Login protection, session hardening, data persistence (WAL) | **In progress** | Being hardened now |
+| Login protection, session hardening, data persistence (WAL) | Implemented | Lockout after 5 failures/15 min, parent idle timeout, password change with validators, SQLite WAL + immediate transactions, verified backups, atomic restore (`docs/SECURITY_PRIVACY.md`) |
 | No external AI, no microphone, secrets out of repo | Implemented | Refused at startup; tested |
 | COPPA / child-privacy legal review | Missing | Required before any hosting or real data |
 | Responsive, accessible, RTL, keyboard | Partial | Phone/tablet/laptop checked; keyboard shortcuts; screen reader untested |
@@ -155,15 +155,15 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**, **I
 | Area | Status |
 |---|---|
 | Profiles | Pass (automated) |
-| Placement | Partial (adaptive per subject in progress) |
+| Placement | Pass |
 | Curriculum | Partial (structure passes; verified-source links missing) |
 | Learning | Pass |
 | Memory | Pass |
 | Math | Pass |
 | Reading | Pass |
-| Writing | Pass for the loop; sentence-level feedback in progress |
+| Writing | Pass (rule-based; not yet calibrated against human-rated samples) |
 | Arabic | Pass for RTL, harakat, Read-to-Me controls, no microphone; pronunciation accuracy not verified |
-| Chess | Pass for legality, bots, puzzles, assessment without coach; coaching depth in progress |
+| Chess | Pass |
 | Engagement | Pass |
 | Dashboard | Pass |
 | Safety | Pass for isolation, export/delete, no recording; legal review missing |

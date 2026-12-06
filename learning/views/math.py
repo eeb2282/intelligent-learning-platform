@@ -37,12 +37,16 @@ MASTERED = ("independent", "retained", "transferable")
 
 
 def _assumed(code, learner):
-    """A skill below the learner's starting band is assumed known (provisionally) until evidence says otherwise."""
+    """A skill below the learner's starting grade is assumed known (provisionally) until evidence says otherwise."""
     if learner is None:
         return False
-    bands = list(dmath.BANDS)
-    start = bands.index(learner.math_band) if learner.math_band in bands else 0
-    return bands.index(dmath.SKILLS[code].band) < start
+    from ..curriculum_progress import math_skill_grade, starting_grade
+    grade = math_skill_grade(code)
+    if grade is None:  # not in the curriculum: fall back to band order
+        bands = list(dmath.BANDS)
+        start = bands.index(learner.math_band) if learner.math_band in bands else 0
+        return bands.index(dmath.SKILLS[code].band) < start
+    return grade < starting_grade(learner, "math")
 
 
 def _ready(skill, proj, learner=None):
@@ -70,14 +74,20 @@ def home(request):
 
 
 def recommend(learner, proj=None):
-    """Next skill: the first not-yet-independent skill with prerequisites met, following the curriculum from the
-    learner's starting grade (falls back to band order if the curriculum is unavailable)."""
+    """Next skill: a missing lower-grade foundation first (prerequisite safety for learners placed high), then the
+    first not-yet-independent skill with prerequisites met, following the curriculum from the learner's starting
+    grade and skipping units passed in a test-out (falls back to band order if the curriculum is unavailable)."""
     proj = proj or _status_for(learner)
     from domain import curriculum
-    from ..curriculum_progress import starting_grade
+    from ..curriculum_progress import Records, math_gaps, starting_grade
+    for gap, _missed in math_gaps(learner, proj):
+        return dmath.SKILLS[gap]
     start_grade = starting_grade(learner, "math")
     units = curriculum.units("math")
+    tested = Records(learner, "math").tested_out if learner is not None else set()
     for u in [u for u in units if u["grade"] >= start_grade] + [u for u in units if u["grade"] < start_grade]:
+        if u["id"] in tested:
+            continue
         for code in curriculum.refs_of_kind(u, "skill"):
             s = dmath.SKILLS.get(code)
             if s and proj[code].state not in MASTERED and _ready(s, proj, learner):

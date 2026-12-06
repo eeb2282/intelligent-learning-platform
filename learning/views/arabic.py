@@ -10,6 +10,36 @@ from domain import arabic
 from .. import services
 
 
+# Parent-facing "Voice check" (Read-to-Me, output audio only): fixed, fully vowelled minimal pairs
+# and diacritic-sensitive words, so a parent can HEAR whether this device's voice honours the
+# harakat. Nothing is measured or scored automatically; device voices vary.
+# Each group: (title, what to listen for, [(arabic, transliteration, meaning)]).
+VOICE_CHECK = [
+    ("Short vowels change the meaning",
+     "Three different words. If they all sound the same, this voice is ignoring the vowel marks.",
+     [("كَتَبَ", "kataba", "he wrote"), ("كُتِبَ", "kutiba", "it was written"), ("كُتُبٌ", "kutub(un)", "books")]),
+    ("Shadda doubles a letter",
+     "The second word of each pair should hold the doubled consonant (ll, rr).",
+     [("عَلِمَ", "ʿalima", "he knew"), ("عَلَّمَ", "ʿallama", "he taught"),
+      ("دَرَسَ", "darasa", "he studied"), ("دَرَّسَ", "darrasa", "he taught (a subject)")]),
+    ("Sukun: no vowel",
+     "In the first word there is no vowel between l and b; in the second there is.",
+     [("قَلْبٌ", "qalb(un)", "heart"), ("قَلَبَ", "qalaba", "he turned (it) over")]),
+    ("Sun and moon letters",
+     "Sun letters: the l of al- is silent and the next letter is doubled. Moon letters: the l is heard.",
+     [("الشَّمْسُ", "ash-shams(u)", "the sun"), ("النُّورُ", "an-nūr(u)", "the light"),
+      ("الْقَمَرُ", "al-qamar(u)", "the moon"), ("الْبَابُ", "al-bāb(u)", "the door")]),
+    ("Tanween (case endings) inside a sentence",
+     "Listen to the middle word: kitābun, kitāban, kitābin.",
+     [("هَذَا كِتَابٌ جَدِيدٌ.", "hādhā kitābun jadīd", "this is a new book"),
+      ("قَرَأْتُ كِتَابًا مُفِيدًا.", "qaraʾtu kitāban mufīdā", "I read a useful book"),
+      ("نَظَرْتُ فِي كِتَابٍ جَمِيلٍ.", "naẓartu fī kitābin jamīl", "I looked in a beautiful book")]),
+    ("A full sentence",
+     "The a of al- is dropped after a vowel (dhahaba l-waladu), and the last word may be read in pause.",
+     [("ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ.", "dhahaba l-waladu ilā l-madrasah", "the boy went to school")]),
+]
+
+
 def _ctx(learner, **kw):
     kw.setdefault("UI", arabic.UI)
     kw.setdefault("status", arabic.STATUS)
@@ -211,7 +241,7 @@ def letters(request):
     seen = set(services.Activity.objects.filter(learner=learner, subject="arabic", item_ref__startswith="L:")
                .values_list("item_ref", flat=True))
     return render(request, "learning/arabic/letters.html", _ctx(learner, letters=arabic.LETTERS, lessons=arabic.HARAKAT_LESSONS,
-                                                                seen={r[2:] for r in seen}))
+                                                                seen={r[2:] for r in seen}, voice_check=VOICE_CHECK))
 
 
 @learner_required

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.access import learner_required, learning_session_id
 from domain import writing
+from domain.writing import sentences as wsent
 
 from .. import services
 from ..models import Activity, WritingRevision, WritingSubmission
@@ -62,7 +63,7 @@ def lesson(request, lid, mode="practice"):
     if request.method == "POST":
         text = request.POST.get("text", "").strip()[:1500]
         if text:
-            fb = writing.analyse(lesson, text)
+            fb = writing.analyse(lesson, text, request.POST.get("prompt", prompt)[:300])
             with transaction.atomic():
                 sub = WritingSubmission.objects.create(learner=learner, lesson_id=lid, prompt=request.POST.get("prompt", prompt)[:300],
                                                        mode=mode, rubric_version=writing.RUBRIC_VERSION,
@@ -89,7 +90,10 @@ def submission(request, sid):
             text = request.POST.get("text", "").strip()[:1500]
             n = sub.revisions.count() + 1
             if text and n <= MAX_REVISIONS:
-                fb = writing.analyse(lesson, text)
+                fb = writing.analyse(lesson, text, sub.prompt)
+                prev = sub.revisions.order_by("-number").first()
+                if prev is not None:
+                    fb.comparison = wsent.compare(prev.text, text, prev.focus_met, fb.focus_met)
                 with transaction.atomic():
                     rev, created = WritingRevision.objects.get_or_create(
                         submission=sub, number=n, defaults={"text": text, "feedback": fb.__dict__, "focus_met": fb.focus_met,
@@ -102,10 +106,27 @@ def submission(request, sid):
     revisions = list(sub.revisions.all())
     latest = revisions[-1]
     return render(request, "learning/writing/submission.html", {
-        "sub": sub, "lesson": lesson, "revisions": revisions, "latest": latest, "fb": latest.feedback,
+        "sub": sub, "lesson": lesson, "revisions": revisions, "latest": latest, "fb": _display_feedback(lesson, sub, revisions),
         "hints": lesson["hints"][:sub.hints_used], "more_hints": sub.mode == "practice" and sub.hints_used < len(lesson["hints"]),
         "can_model": sub.mode == "practice" and len(revisions) >= 2, "can_revise": sub.mode == "practice" and len(revisions) < MAX_REVISIONS,
         "labels": writing.LABELS})
+
+
+_SENTENCE_LAYER = ("sentences", "text_notes", "strengths", "technique", "tracking")
+
+
+def _display_feedback(lesson, sub, revisions):
+    """Stored feedback of the latest draft; drafts saved before the sentence layer existed get it
+    recomputed for display only (deterministic, so the result is the same as if it had been stored)."""
+    latest = revisions[-1]
+    fb = dict(latest.feedback or {})
+    if "sentences" not in fb:
+        fresh = writing.analyse(lesson, latest.text, sub.prompt).__dict__
+        fb.update({k: fresh[k] for k in _SENTENCE_LAYER})
+    if len(revisions) >= 2 and not fb.get("comparison"):
+        prev = revisions[-2]
+        fb["comparison"] = wsent.compare(prev.text, latest.text, prev.focus_met, latest.focus_met)
+    return fb
 
 
 @learner_required

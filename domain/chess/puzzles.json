@@ -997,16 +997,14 @@
    "title": "Queen and king together",
    "motif": "king_queen_mate",
    "level": 2,
-   "fen": "k7/8/1K6/8/8/8/8/7Q w - - 0 1",
+   "fen": "k7/8/1K6/8/8/8/7Q/8 w - - 0 1",
    "goal": "mate1",
    "hint": "Your king already guards the squares next to the enemy king.",
-   "explain": "The queen gives check while your king covers the escape squares.",
+   "explain": "Qh8 checks along the back rank. Your king covers a7 and b7, and the queen covers b8, so the black king has no escape.",
    "accept": [
-    "h1b7",
-    "h1h8"
+    "h2h8"
    ],
    "solution_san": [
-    "Qb7#",
     "Qh8#"
    ],
    "side": "w"

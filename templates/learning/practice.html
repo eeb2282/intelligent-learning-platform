@@ -7,6 +7,7 @@
 <p class="crumbs" dir="ltr" lang="en"><a href="{{ back_url }}">🗺️ Learning map</a></p>
 <section class="card narrow practice-card">
   <p class="practice-topic">{{ bank.level_word }} {{ level }} · {{ topic }}</p>
+  {% if rtl %}{% include "learning/arabic/_tts.html" with rate="0.8" %}{% endif %}
   <ol class="phase-steps" dir="ltr" lang="en" aria-label="Steps to master this topic">
     <li class="{% if phase == 'learn' %}now{% else %}past{% endif %}">Learn</li>
     <li class="{% if phase == 'practice' %}now{% elif phase == 'learn' %}{% else %}past{% endif %}">Practise</li>
@@ -14,15 +15,53 @@
     <li class="{% if phase == 'mastered' or phase == 'review' or phase == 'delayed' %}now{% endif %}">Mastered</li>
   </ol>
 
-  {% if phase == "learn" %}
+  {% if testout %}{# --- test out of this topic (placement/advancement) --- #}
+    <div class="testout" dir="ltr" lang="en">
+    {% if testout_state == "intro" %}
+      <h1>Test out: {{ topic }}</h1>
+      <p>{{ testout_items }} new questions in a row. One try each, no hints or explanations until the end. One miss ends the test, and that's fine: you'll go straight to the lesson.</p>
+      <p class="small muted">Passing counts this topic as done so you can move on. It is confirmed by one more check on another day (it will appear in your Review).</p>
+      <a class="btn primary" href="{{ testout_url }}&amp;go=1">Start the test-out</a> <a class="btn ghost" href="{{ back_url }}">Not now</a>
+    {% elif testout_state == "unavailable" %}
+      <h1>{{ topic }}</h1>
+      <p>There aren't enough new questions left for a fair test-out here. Practise the topic instead.</p>
+      <a class="btn primary" href="{{ start_url }}">Practise</a>
+    {% elif testout_state == "already" %}
+      <h1>{{ topic }}</h1><p>This topic is already independently demonstrated.</p><a class="btn primary" href="{{ back_url }}">Back to the map</a>
+    {% elif testout_state == "item" %}
+      {% if last and last.ok %}<p class="feedback fb-correct small" role="status">Right!</p>{% endif %}
+      <p class="small muted">Test-out · question {{ n }} of {{ testout_items }} · one try</p>
+      <h1 class="prompt"{% if rtl %} dir="rtl" lang="ar"{% endif %}>{{ prompt }}</h1>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="t" value="{{ tid }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="act" value="{{ act.pk }}"><input type="hidden" name="testout" value="1">
+        <fieldset class="choices"{% if rtl %} dir="rtl" lang="ar"{% endif %}><legend class="sr">Choose one</legend>
+        {% for o in options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}
+        </fieldset>
+        <button class="btn primary" type="submit">Check</button>
+      </form>
+    {% elif testout_state == "passed" %}
+      <div class="card mastered-banner"><h2>⭐ {{ right }} of {{ testout_items }}: tested out!</h2>
+      {% if confirmed %}<p>That completes the rule for this topic: <strong>independently demonstrated</strong>.</p>
+      {% else %}<p><strong>Tested out (provisional).</strong> It counts as done on your map. One more check on another day, in your Review, confirms it.</p>{% endif %}</div>
+      <a class="btn primary" href="{{ back_url }}">Next topic on the map</a>
+    {% elif testout_state == "failed" %}
+      <h2>{{ right }} right before a miss. Let's learn this one.</h2>
+      {% if last %}<div class="feedback fb-incorrect"><p><span{% if rtl %} dir="rtl" lang="ar"{% endif %}>{{ last.prompt }} → {{ last.answer }}</span></p>{% if last.explain %}<p{% if rtl %} dir="rtl" lang="ar"{% endif %}>{{ last.explain }}</p>{% endif %}</div>{% endif %}
+      <p>Skill to learn: <strong>{{ topic }}</strong>. Start with the rule and examples, then practise.</p>
+      <a class="btn primary" href="{{ learn_url }}">Start here</a>
+    {% endif %}
+    </div>
+  {% elif phase == "learn" %}
     {% if notes %}
-      <h1>{{ notes.rule }}</h1>
+      <h1>{{ notes.rule }}{% if rtl %} <button type="button" class="say-inline" data-say="{{ notes.rule }}" aria-label="اِسْتَمِعْ"><span aria-hidden="true">🔊</span></button>{% endif %}</h1>
       <ul class="examples">{% for e in notes.examples %}<li>{{ e }}</li>{% endfor %}</ul>
     {% else %}
       <h1>{{ topic }}</h1>
     {% endif %}
     <p dir="ltr" lang="en" class="muted">First you'll practise with help. Then "Check myself" uses new questions. Get 3 right in a row, on two different days, and this topic is mastered.</p>
     <a class="btn primary" href="{{ start_url }}">Start practising</a>
+    {# --- test out (placement/advancement) --- #}
+    <p class="testout-offer small" dir="ltr" lang="en">Already know this? <a href="{{ testout_url }}">Test out</a>: {{ testout_items|default:4 }} new questions in a row, no hints.</p>
   {% else %}
     <p class="small muted" dir="ltr" lang="en">
       {% if phase == "practice" %}Practice: you'll see why after each answer.
@@ -30,7 +69,7 @@
       {% elif phase == "delayed" or phase == "review" %}Memory check: do you still remember?
       {% else %}Mastered. Extra practice never hurts.{% endif %}
     </p>
-    <h1 class="prompt">{{ prompt }}</h1>
+    <h1 class="prompt">{{ prompt }}{% if rtl %} <button type="button" class="say-inline" data-say="{{ prompt }}" aria-label="اِسْتَمِعْ"><span aria-hidden="true">🔊</span></button>{% endif %}</h1>
     <form method="post">{% csrf_token %}
       <input type="hidden" name="t" value="{{ tid }}"><input type="hidden" name="unit" value="{{ unit }}"><input type="hidden" name="act" value="{{ act.pk }}"><input type="hidden" name="try" value="{{ act.tries }}">{% if card %}<input type="hidden" name="card" value="{{ card.pk }}">{% endif %}
       <fieldset class="choices" {% if closed %}disabled{% endif %}><legend class="sr">Choose one</legend>
@@ -52,3 +91,4 @@
   {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{% if rtl %}<script src="{% static 'js/arabic.js' %}?v={{ ASSET_VERSION }}"></script>{% endif %}{% endblock %}

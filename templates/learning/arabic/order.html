@@ -3,6 +3,7 @@
 {% block content %}
 <h1>رَتِّبِ الْكَلِمَاتِ لِتُكَوِّنَ جُمْلَةً مُفِيدَةً</h1>
 {% include "learning/arabic/_nav.html" %}
+{% include "learning/arabic/_tts.html" with rate="0.8" %}
 <section class="card" data-order>
   <p class="small muted">{{ oi|add:1 }} / {{ total }}</p>
   <div class="tiles" data-tiles>{% for w in item.tiles %}<button type="button" class="tile" data-word="{{ w }}" {% if closed %}disabled{% endif %}>{{ w }}</button>{% endfor %}</div>

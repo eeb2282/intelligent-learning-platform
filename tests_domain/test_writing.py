@@ -364,3 +364,181 @@ class Curriculum(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Sentence-level feedback, creative strengths, dimensions, revision comparison.
+# Calibration set: ORIGINAL illustrative child-like samples written for this
+# test file (not authentic student work, no grade-level claim). The grade is
+# only the age band the sample imitates.
+# ---------------------------------------------------------------------------
+import json  # noqa: E402
+
+from domain.writing import sentences as S  # noqa: E402
+
+STRONG_SAMPLES = [  # (grade, text, strengths that must be named)
+    (1, "My cat sleeps on the warm rug. She purrs when I stroke her.", {"sensory"}),
+    (1, "I have a red kite. It flies high in the sky.", {"sensory"}),
+    (1, "On Friday, Omar and I fed the ducks.", {"specific_noun"}),
+    (2, "Can we play in the garden? The grass is soft and green.", {"sensory"}),
+    (2, "First, I wash my hands. Next, I eat my lunch. Finally, I play with my brother.", {"varied_openings"}),
+    (2, "The puppy chased its tail. It spun round and round until it flopped down.", {"precise_verb"}),
+    (3, "Every morning, the baker opens his shop. The smell of warm bread drifts down the street.", {"sensory", "strong_opening"}),
+    (3, "The thunder rumbled across the valley. Lina hid under her blanket and held her breath.", {"sensory", "shown_feeling"}),
+    (3, "\"Look at the rainbow!\" shouted Sami. We ran to the window.", {"dialogue"}),
+    (4, "The moon hung in the sky like a silver coin. Owls hooted in the tall pine trees.", {"figurative", "sensory"}),
+    (4, "Because the bus was late, we waited by the gate. Rami stamped his feet to keep warm.", {"shown_feeling"}),
+    (4, "Our classroom hamster is called Pip. He stuffs seeds into his cheeks and scurries into his tunnel.", {"precise_verb", "specific_noun"}),
+    (5, "As the sun rose, I dragged myself out of bed. After a quick breakfast, I grabbed my bag. Minutes later, I was racing to school.", {"varied_openings", "precise_verb"}),
+    (5, "The market was a beehive of noise. Sellers shouted prices while the sweet smell of oranges filled the air. I clutched my coins tightly.", {"figurative", "sensory", "precise_verb"}),
+    (5, "Huda tapped her pencil against the desk. She glanced at the clock for the third time. When the bell finally rang, she sprinted out.", {"shown_feeling", "precise_verb"}),
+    (6, "Rain hammered against the window as thunder rumbled in the distance. Inside, the old house creaked and sighed.", {"sensory", "precise_verb"}),
+    (6, "The desert stretched for miles, a golden carpet under a pale sky. Our camel plodded on, its bells jingling softly.", {"figurative", "sensory"}),
+    (6, "“Are you sure?” whispered Maya. Her brother nodded, but his hands were trembling as he opened the creaking door.", {"dialogue", "shown_feeling"}),
+]
+WEAK_SAMPLES = [  # (grade, text, observations that must be raised)
+    (1, "i like my dog", {"missing_capital", "small_i", "missing_end"}),
+    (1, "my cat is fat. it is black.", {"missing_capital"}),
+    (1, "The big brown dog.", {"fragment"}),
+    (2, "we went to the park and we played and then we had ice cream and we went home", {"run_on", "missing_capital"}),
+    (2, "Because it was raining.", {"sub_fragment"}),
+    (3, "We went to the beach, it was fun.", {"comma_splice", "common_verb"}),
+    (3, "I went to the shop. I got some milk. I went home.", {"common_verb", "repeated_starter"}),
+    (4, "\"Come here\" said Mum.", {"speech_punct"}),
+    (4, "on monday sara and i went to amman", {"missing_capital", "small_i", "lower_name", "missing_end"}),
+    (5, "The game was good, we won. Then we went home.", {"comma_splice", "common_verb"}),
+    (5, "When I grow up.", {"sub_fragment"}),
+    (6, "Omar was sad. He was very sad. He was sad all day.", {"told_feeling", "repeated_starter"}),
+]
+
+
+def _codes(text):
+    p = S.annotate(text)["profile"]
+    return set(p["problems"]) | set(p["suggestions"])
+
+
+class Calibration(unittest.TestCase):
+    def test_set_size_and_spread(self):
+        self.assertGreaterEqual(len(STRONG_SAMPLES) + len(WEAK_SAMPLES), 30)
+        self.assertEqual({g for g, *_ in STRONG_SAMPLES}, set(range(1, 7)))
+        self.assertEqual({g for g, *_ in WEAK_SAMPLES}, set(range(1, 7)))
+
+    def test_no_false_problem_on_strong_samples(self):
+        for g, text, _ in STRONG_SAMPLES:
+            p = S.annotate(text)["profile"]
+            self.assertEqual(p["problems"], {}, (g, text))
+            self.assertEqual(S.track(p)["grammar"]["status"], "met", (g, text))
+
+    def test_strengths_named_on_strong_samples(self):
+        for g, text, expected in STRONG_SAMPLES:
+            got = {s["code"] for s in S.strengths(S.annotate(text)["profile"])}
+            self.assertTrue(expected <= got, (g, text, expected - got))
+
+    def test_expected_observations_on_weak_samples(self):
+        for g, text, expected in WEAK_SAMPLES:
+            got = _codes(text)
+            self.assertTrue(expected <= got, (g, text, expected - got))
+
+    def test_lesson_examples_raise_no_problem(self):
+        for lesson in LESSONS:
+            for key in ("after", "model"):
+                if "..." in lesson[key]:
+                    continue  # W10's model is a fill-in template
+                p = S.annotate(lesson[key], lesson["focus"])["profile"]
+                self.assertEqual(p["problems"], {}, (lesson["id"], key))
+
+
+class SentenceAnnotations(unittest.TestCase):
+    def test_offsets_point_at_the_childs_own_words(self):
+        for text in ["i went home. Then I ate", "Dear Grandma,\nThank you!\nLove from,\nYusuf",
+                     "“Help!” she cried. Mr. Saleh ran over.", "1. Wash your hands.\n2. Mix the flour"]:
+            ann = S.annotate(text)
+            for s in ann["sentences"]:
+                self.assertEqual(text[s["start"]:s["end"]], s["text"])
+            self.assertEqual("".join(s["text"] for s in ann["sentences"]).replace(" ", ""),
+                             "".join(text.split()))  # nothing added, removed or rewritten
+
+    def test_dialogue_tag_and_abbreviation_do_not_split(self):
+        self.assertEqual(len(S.split('"Help!" she cried. Mr. Saleh ran.')), 2)
+        self.assertEqual(len(S.split('"Come here. Look!" said Mum.')), 1)
+
+    def test_letter_lines_are_not_flagged(self):
+        p = S.annotate("Dear Grandma,\nThank you for the lovely scarf. It is soft and warm.\nLove from,\nYusuf")["profile"]
+        self.assertEqual(p["problems"], {})
+
+    def test_said_once_is_fine_said_often_is_an_idea(self):
+        self.assertNotIn("said_often", _codes('"Hello," said Omar.'))
+        self.assertIn("said_often", _codes('"Hello," said Omar. "Hi," said Sara. "Bye," said Omar.'))
+
+    def test_style_ideas_only_for_the_focus(self):
+        text = "We went to the beach."
+        off = S.annotate(text, ("capital_start",))["sentences"][0]["notes"]
+        on = S.annotate(text, ("precise_verbs",))["sentences"][0]["notes"]
+        self.assertFalse(any(n["code"] == "common_verb" for n in off))
+        self.assertTrue(any(n["code"] == "common_verb" and n["focus"] for n in on))
+
+    def test_uncertain_patterns_use_notice_wording(self):
+        for s in S.annotate("We went to the beach, it was fun. Because it was late.")["sentences"]:
+            for n in s["notes"]:
+                if n["code"] in S.POSSIBLE:
+                    self.assertEqual(n["tone"], "notice")
+                    self.assertTrue(n["text"].startswith("Notice:"))
+
+
+class CreativeFeedback(unittest.TestCase):
+    def test_technique_example_is_on_a_different_topic(self):
+        t = S.technique("sensory_detail", "My bike went down the hill.")
+        joined = " ".join(st["text"].lower() for st in t["steps"])
+        self.assertNotIn("bike", joined)
+        self.assertTrue(t["how"] and t["why"] and len(t["steps"]) >= 2)
+        self.assertTrue(all(st["changed"] for st in t["steps"][1:]))  # explains what changed at each step
+
+    def test_one_next_step_with_technique(self):
+        fb = analyse(get("W4"), "The boy went home.", "Improve this sentence")
+        self.assertIn("general verb", fb.next_step)
+        self.assertEqual(fb.technique["name"], "Swap a general verb for a precise one")
+        self.assertTrue(fb.sentences and fb.tracking)
+
+    def test_stretch_stays_on_focus_when_met(self):
+        fb = analyse(get("W5"), "The sizzling onions smelled sweet in the kitchen.")
+        self.assertTrue(fb.focus_met)
+        self.assertIn("Challenge", fb.next_step)
+        self.assertTrue(fb.technique.get("stretch"))
+
+    def test_feedback_is_json_and_has_no_grade(self):
+        fb = analyse(get("W8"), "Lina was excited. She bounced on her toes.")
+        json.dumps(fb.__dict__)
+        self.assertEqual({k for k, _ in S.DIMENSIONS}, set(fb.tracking))
+        for row in fb.tracking.values():
+            self.assertIn(row["status"], ("met", "not_yet", "unsure"))
+            self.assertTrue(all(isinstance(e, str) for e in row["evidence"]))
+        self.assertIn("Overall: Imagery", fb.dimensions)  # mirrored for the parent dashboard
+        self.assertIn("Overall: Imagery", A.LABELS)
+
+
+class RevisionComparison(unittest.TestCase):
+    def rows(self, a, b, *met):
+        return S.compare(a, b, *met)
+
+    def test_verb_swap_and_sensory_gain(self):
+        rows = self.rows("The boy went down the street.", "The boy raced down the noisy street.", False, True)
+        text = " | ".join(r["change"] for r in rows)
+        self.assertIn("verb 'went' → 'raced'", text)
+        self.assertIn("+1 sense detail", text)
+        self.assertIn("not yet → met", text)
+
+    def test_fixes_are_reported(self):
+        rows = self.rows("i like my dog", "I like my dog.")
+        text = " | ".join(r["change"] for r in rows)
+        self.assertIn("fixed: missing capital", text)
+        self.assertIn("fixed: missing end mark", text)
+
+    def test_no_change_is_said_kindly(self):
+        self.assertEqual(self.rows("The dog ran.", "The dog ran.")[0]["kind"], "same")
+        rows = self.rows("The dog ran.", "The dog ran fast.")
+        self.assertFalse(any(r["kind"] == "better" for r in rows))
+        self.assertTrue(any("couldn't find a change" in r["change"] for r in rows))
+
+    def test_new_problem_is_honest(self):
+        rows = self.rows("We played.", "we played")
+        self.assertTrue(any(r["kind"] == "check" for r in rows))

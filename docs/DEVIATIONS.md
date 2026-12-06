@@ -27,3 +27,4 @@ Recorded per Master Charter §0, §18 and §21. None of these silently drops a r
 2. **Child-data clearance.** Replit Core under-13 eligibility and data-processing terms are unresolved. `SYNTHETIC_ONLY=true` stays on; profiles are flagged synthetic.
 3. **Backups and restore** are not implemented beyond parent JSON export.
 4. Accessibility (WCAG 2.2 AA) and performance targets are designed for but not measured.
+| Chess engine reliability (v0.4) | Original engine kept (no Stockfish until GPL review). Reliability now evidenced by 23 exact perft positions, a 300-game fuzz test and bot legality/time tests; search lacks repetition detection; bot levels are not Elo ratings. | Licence review pending; evidence replaces the dependency for the local release. |
