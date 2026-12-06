@@ -1,4 +1,41 @@
-# Handoff record: v0.2 (2026-12-05)
+# Handoff record: v0.3 (2026-12-05)
+
+Status: **complete Grade 1-6 curriculum, synthetic-data demonstration.** All content is original and unreviewed by a
+qualified teacher. Generated scope and sequence: `docs/CURRICULUM.md`.
+
+## What changed since v0.2
+- Grade 1-6 curriculum for all academies (chess: six stages) with learning maps, next-unit suggestions and a parent
+  curriculum view. Content contract: `docs/CURRICULUM_CONTRACT.md`.
+- Maths: 21 → 104 generator skills (75 units) and 26 diagram types; multiple-choice maths items now checked.
+- Reading: 15 → 600 passages (100 per grade, 2,841 questions) in a bank with its own checker (`scripts/reading_bank_check.py`).
+- Grammar & writing: 10 → 36 lessons (8 practice + 6 independent prompts each, 27 new checks), 598 grammar drills with
+  topic rules and examples (`scripts/drill_bank_check.py`).
+- Arabic: levels 1-6; letters and harakat page; 72 texts, 456 words, 638 grammar/spelling items with rules, 43 word-order
+  tasks, 32 prompts.
+- Chess: 45 lessons, 180 engine-verified puzzles.
+- Mastery-gated topic practice (learn → practise → check myself on fresh items → mastered → memory check) and automatic
+  level-up when every unit of a level is complete.
+- Independent review: a separate reviewer sampled 90 passages and 150 drills (no wrong keys; ~6% fixable issues), then
+  Grade 5 reading and Grade 5-6 drills were reviewed in full and fixed.
+
+## Tested (executed)
+| Suite | Result |
+|---|---|
+| Domain tests (maths incl. answer recomputation for every new skill, reading bank checker, writing checks and drills, Arabic diacritics lint and coverage on every string, curriculum structure, chess curriculum) | 182/182 pass |
+| Chess verifier (every lesson and puzzle solved by the engine) | 45 lessons, 180 puzzles pass |
+| Django web tests (isolation, security, idempotency, every page for every learner incl. every passage, text, puzzle, letter and practice topic, mastery gate, level-up) | 51/51 pass |
+| Curriculum structure (`domain.curriculum.validate()`) | 0 problems, every item in a unit |
+
+## Before any real child data (unchanged, and more important now)
+1. Qualified review: Arabic (MSA, case endings, diacritics) above all; English passages and drills; maths explanations.
+   The automated checks verify structure, answer keys and diacritics mechanics, not educational quality.
+2. Independent test pass, including a Windows laptop and a screen reader.
+3. Privacy and security review; hosting decision.
+4. Demo mode off, strong `SECRET_KEY`, new parent password.
+
+---
+
+## Previous: v0.2 (2026-12-05)
 
 Status: **complete synthetic-data demonstration**. Every feature in the README "What it does" table is built, tested and running on the founder's Mac (localhost) and in the Replit workspace (development server, not published).
 

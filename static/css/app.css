@@ -364,3 +364,4 @@ progress::-moz-progress-bar { background: var(--accent, var(--sky)); border-radi
 .phase-steps li.now { background: var(--accent); color: #fff; }
 .examples { font-size: 1.15rem; line-height: 1.7; }
 .mastered-banner { border: 3px solid var(--sun); text-align: center; }
+.stage-body { padding: 0 1.1rem 1.1rem; }

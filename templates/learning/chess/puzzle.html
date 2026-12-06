@@ -8,7 +8,7 @@
 {{ public|json_script:"puzzle-data" }}
 <div class="chess-layout" data-chess-puzzle data-check-url="{% url 'chess_check' kind item.id %}" data-review="{{ review|yesno:'1,0' }}">
   <div class="board-col">
-    <p class="task">{% if kind == "lessons" %}{{ item.task }}{% elif item.goal == "mate1" %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: checkmate in one.{% else %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: win material.{% endif %}</p>
+    <p class="task">{% if kind == "lessons" or item.task %}{{ item.task }}{% elif item.goal == "mate1" %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: checkmate in one.{% else %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: win material.{% endif %}</p>
     <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
     <div class="board-controls">{% if kind == "puzzles" %}<button class="btn small" type="button" data-hint>Hint</button>{% endif %}<button class="btn small ghost" type="button" data-reset>Reset</button></div>
     <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>

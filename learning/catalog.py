@@ -12,6 +12,16 @@ CHESS_MOTIF_LABELS = {
     "f7_attack": "Attacking f7", "fork": "Forks", "hanging_piece": "Free pieces", "king_queen_mate": "King and queen mate",
     "pawn_support": "Pawn support", "pin": "Pins", "promotion": "Promotion", "queen_bishop": "Queen and bishop",
     "skewer": "Skewers", "smothered_mate": "Smothered mate", "two_rooks": "Two-rook mate",
+    "piece_moves": "How the pieces move", "capture": "Capturing", "check": "Check", "escape_check": "Escaping check",
+    "castling": "Castling", "en_passant": "En passant", "stalemate": "Checkmate, not stalemate",
+    "rook_mate": "King and rook mate", "ladder_mate": "Queen and rook ladder",
+    "count_attackers": "Counting attackers and defenders", "good_trade": "Good trades", "pawn_fork": "Pawn forks",
+    "double_attack": "Double attacks", "double_check": "Double check", "remove_defender": "Removing the defender",
+    "deflection": "Deflection", "decoy": "Decoy", "anastasia_mate": "Anastasia's mate", "boden_mate": "Boden's mate",
+    "epaulette_mate": "Epaulette mate", "queen_knight_mate": "Queen and knight mate", "queen_rook_mate": "Queen and rook mate",
+    "rook_bishop_mate": "Rook and bishop mate", "king_pawn": "King and pawn endings", "opposition": "The opposition",
+    "square_rule": "Square of the pawn", "pawn_race": "Pawn races", "breakthrough": "Pawn breakthrough",
+    "rook_endgame": "Rook endings", "opening": "Opening principles",
 }
 
 ARABIC_SKILLS = {

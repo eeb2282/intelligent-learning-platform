@@ -29,7 +29,15 @@ def home(request):
     solved = set(services.Attempt.objects.filter(learner=learner, subject="chess", correct=True)
                  .values_list("activity__item_ref", flat=True))
     games = ChessGame.objects.filter(learner=learner).order_by("-created_at")[:5]
-    return render(request, "learning/chess/home.html", {"lessons": CHESS["lessons"], "puzzles": CHESS["puzzles"], "solved": solved,
+    from domain.curriculum import CHESS_STAGES
+    stages = []
+    for n, name in CHESS_STAGES.items():
+        ls = [x for x in CHESS["lessons"] if x.get("level") == n]
+        ps = [x for x in CHESS["puzzles"] if x.get("level") == n]
+        stages.append({"stage": n, "name": name, "lessons": ls, "puzzles": ps, "total": len(ls) + len(ps),
+                       "solved": sum(1 for x in ls + ps if x["id"] in solved)})
+    open_stage = next((s["stage"] for s in stages if s["solved"] < s["total"]), 1)
+    return render(request, "learning/chess/home.html", {"stages": stages, "open_stage": open_stage, "solved": solved,
                                                          "proj": proj, "motifs": CHESS_MOTIFS, "games": games})
 
 
