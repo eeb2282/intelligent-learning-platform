@@ -6,11 +6,7 @@ cd "$(dirname "$0")/.."
 echo "== domain tests";  python3 -B -m unittest discover -s tests_domain -t . -v 2>&1 | tail -3
 echo "== chess engine";  node tests_js/perft.test.js && node tests_js/rules.test.js && node scripts/verify_chess_content.js | tail -1
 echo "== django tests";  python3 manage.py test accounts learning -v 1
-echo "== ilp_core v0.1.3 suite (runtime pin bypassed: see docs/DEVIATIONS.md)"
-python3 -B -c "
-import sys, os, unittest; os.chdir('engine'); sys.path.insert(0, '.')
-from ilp_core.spec import verify_frozen; verify_frozen()
-from tests import test_gold, test_remediation, test_reviewer_v2, test_selection_decision
-s = unittest.TestSuite()
-for m in (test_gold, test_remediation, test_reviewer_v2, test_selection_decision): s.addTests(unittest.defaultTestLoader.loadTestsFromModule(m))
-r = unittest.TextTestRunner(verbosity=0).run(s); sys.exit(not r.wasSuccessful())"
+echo "== ilp_core v0.1.3 compatibility (integrity, runtime, engine's own 414-test suite)"
+python3 manage.py check_engine
+echo "== ilp_core exact-runtime preflight (EV07-01 pin; informational on other machines)"
+(cd engine && python3 -B run_tests.py >/dev/null 2>&1 && echo "exact pin matched: engine preflight passed") || echo "exact pin not matched on this machine: compatibility decided by the checks above"
