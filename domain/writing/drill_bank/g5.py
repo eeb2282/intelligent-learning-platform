@@ -68,7 +68,7 @@ Q(T, "Which part is the relative clause? 'The cake that Huda baked was delicious
   ["The cake", "was delicious", "Huda baked was"],
   "'That Huda baked' starts with 'that' and tells us more about the cake.")
 Q(T, "Which sentence joins 'Lina has a cat. The cat likes fish.' best?", "Lina has a cat which likes fish.",
-  ["Lina has a cat who likes fish.", "Lina has a cat whose likes fish.", "Lina has a cat where likes fish."],
+  ["Lina has a cat what likes fish.", "Lina has a cat whose likes fish.", "Lina has a cat where likes fish."],
   "A cat is an animal, so we join with 'which'.")
 Q(T, "Wadi Rum is a desert ___ visitors can ride camels.", "where", ["whose", "who", "which"],
   "The clause tells us about a place, so we use 'where'.")
@@ -85,7 +85,7 @@ Q(T, "Which sentence uses a modal verb?", "Lina might visit Petra.",
   "'Might' is a modal verb that shows something is possible.")
 Q(T, "You ___ wear a seatbelt in the car. It is the law.", "must", ["might", "could", "would"],
   "'Must' shows something is necessary or a rule.")
-Q(T, "Look at the dark clouds. It ___ rain later, so take an umbrella.", "might", ["must", "should", "shall"],
+Q(T, "Look at the dark clouds. It ___ rain later, so take an umbrella.", "might", ["must", "need", "shall"],
   "'Might' shows that something is possible but not certain.")
 Q(T, "You look tired. You ___ go to bed early. (friendly advice)", "should", ["can't", "mustn't", "might"],
   "'Should' is used to give advice.")
@@ -113,8 +113,8 @@ Q(T, "Which sentence is the most certain?", "Adam must have left; his bag has go
 T = "perfect tenses"
 Q(T, "Huda ___ finished her homework.", "has", ["have", "is", "was"],
   "Huda is one person, so the present perfect uses 'has' plus a past participle.")
-Q(T, "They have ___ to Aqaba twice.", "gone", ["went", "go", "going"],
-  "After 'have' we need the past participle: gone.")
+Q(T, "They have ___ to Aqaba twice.", "been", ["went", "go", "going"],
+  "'Have been to' tells about a visit that is finished.")
 Q(T, "Which sentence is in the present perfect?", "Omar has eaten his lunch.",
   ["Omar ate his lunch.", "Omar will eat his lunch.", "Omar was eating his lunch."],
   "The present perfect is 'has' or 'have' plus a past participle.")
@@ -132,7 +132,7 @@ Q(T, "By the end of Ramadan, Adam ___ the whole book.", "will have read", ["has 
 Q(T, "Which verb phrase is in the future perfect?", "will have finished", ["had finished", "has finished", "will finish"],
   "The future perfect is 'will have' plus a past participle.")
 Q(T, "Noor ___ her keys, so she could not open the door.", "had lost", ["has lost", "will have lost", "losing"],
-  "The keys were lost before Noor could not open the door, so we use the past perfect.")
+  "The keys were lost before Noor found she could not open the door, so we use the past perfect.")
 Q(T, "By tomorrow evening, the builders ___ the wall.", "will have finished", ["had finished", "have finished", "finishing"],
   "'By tomorrow evening' is a future time, so we use 'will have finished'.")
 
@@ -214,7 +214,7 @@ T = "formal and informal language"
 Q(T, "Which sentence is formal?", "I am writing to ask about the school trip.",
   ["Hey! Wanna hear about the trip?", "Guess what, the trip is happening!", "So, like, the trip is on."],
   "Formal language is polite and complete, with no slang.")
-Q(T, "Which word is more formal than 'kids'?", "children", ["kiddos", "little guys", "youngsters"],
+Q(T, "Which word is more formal than 'kids'?", "children", ["kiddos", "little guys", "nippers"],
   "'Children' is the standard, formal word.")
 Q(T, "Which greeting suits a letter to the head teacher?", "Dear Mr Khalid,", ["Hiya Khalid!", "Yo boss!", "Hey you,"],
   "A letter to a head teacher begins politely with 'Dear' and a title.")
@@ -286,7 +286,7 @@ Q(T, "Everybody in the hall ___ quiet right now.", "is", ["are", "am", "were"],
   "'Everybody' is singular, so we use 'is'.")
 Q(T, "Which sentence is correct?", "The team is proud of its win.",
   ["The team are proud of its win.", "The team were proud of its win.", "The team am proud of its win."],
-  "A team acting as one group takes a singular verb, matching 'its'.")
+  "A team acting as one group takes a singular verb, matching 'its'. In British English a plural verb with 'their' is also fine; just keep the verb and pronoun matching.")
 Q(T, "A flock of birds ___ over the valley.", "flies", ["fly", "flying", "flown"],
   "The subject is 'flock', which is singular, so the verb is 'flies'.")
 Q(T, "The price of the apples ___ gone up.", "has", ["have", "are", "were"],

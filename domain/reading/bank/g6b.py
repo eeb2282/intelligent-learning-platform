@@ -491,9 +491,9 @@ PASSAGES = [
           ["Mosaics are easy to make", "Looking at the whole picture and being patient with small steps leads to beauty", "Teachers should say “Good” more often", "Flowers are the best subject"], 1, [11, 20],
           "The pattern comes from patience, and she remembers to step back and place one stone at a time."),
     ], glossary=(("mosaic", "a picture made from many small pieces of stone or glass"), ("panel", "a flat section of a floor or wall"), ("recognisably", "in a way that can be identified")), grade=6),
-    P("R6b13", "Travel Diary: Two Continents in One Day", "C", "diary", "world cultures", "practice", [
+    P("R6b13", "Two Continents, Three Days", "C", "diary", "world cultures", "practice", [
         ["Day 1, Istanbul. I woke early on the ferry and found the city floating beside me.",
-         "Istanbul sits on two continents, with Europe on one shore of the Bosphorus strait and Asia on the other, and a ferry ride is the cheapest way to cross between them.",
+         "Istanbul sits on two continents, with Europe on one shore of the Bosphorus strait and Asia on the other, and a ferry ride is a popular way to cross between them.",
          "Seagulls followed us like noisy escorts, snatching pieces of simit, the sesame bread rings that vendors sell on the dock.",
          "I bought one for Baba and tried not to feed the birds."],
         ["Day 2. Today we visited the Grand Bazaar, a covered market with thousands of shops selling lamps, carpets, ceramics and spices.",

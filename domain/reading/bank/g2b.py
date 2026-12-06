@@ -76,11 +76,11 @@ PASSAGES = [
           "He found only cheese.", need_evidence=False),
     ], glossary=(("whistle", "a small tool that makes a high sound when you blow it"), ("lid", "the cover on top of a box")), grade=2),
     P("R2b06", "The Baker's Busy Morning", "A", "fiction", "jobs", "practice", [
-        ["Mr. Salem is a baker.", "He gets up at four o'clock, before the sun."],
+        ["Mr Salem is a baker.", "He gets up at four o'clock, before the sun."],
         ["First, he mixes flour, water and salt.", "Next, he shapes the dough into round loaves.", "Then he puts the loaves in a hot oven."],
-        ["The smell of warm bread fills the street.", "By seven o'clock, people line up at his shop.", "Mr. Salem hands each customer a bag and says, \"Have a lovely day!\""],
+        ["The smell of warm bread fills the street.", "By seven o'clock, people line up at his shop.", "Mr Salem hands each customer a bag and says, \"Have a lovely day!\""],
     ], [
-        Q("R2b06q1", "literal", "What time does Mr. Salem get up?", ["Seven o'clock", "Four o'clock", "Six o'clock"], 1, [1],
+        Q("R2b06q1", "literal", "What time does Mr Salem get up?", ["Seven o'clock", "Four o'clock", "Six o'clock"], 1, [1],
           "He gets up at four o'clock.", need_evidence=False),
         Q("R2b06q2", "sequence", "What does he do after he shapes the dough?", ["Mixes the flour", "Sells the bread", "Puts the loaves in the oven"], 2, [3, 4],
           "Next he shapes the dough, then he puts the loaves in the oven.", need_evidence=False),
@@ -469,7 +469,7 @@ PASSAGES = [
     P("R2b33", "Sports Day at Al-Noor School", "A", "news", "sports", "transfer", [
         ["Al-Noor School held its sports day on Thursday.", "More than one hundred children took part."],
         ["The day began with a running race, followed by a sack race and a ball-throwing game.", "The Grade 2 team won the relay.", "Everyone clapped, even the teams that did not win."],
-        ["Mr. Hamza, the sports teacher, said that exercise keeps children healthy and happy.", "After the games, the children drank cold water and ate fruit.", "Next year, the school plans to add a swimming race."],
+        ["Mr Hamza, the sports teacher, said that exercise keeps children healthy and happy.", "After the games, the children drank cold water and ate fruit.", "Next year, the school plans to add a swimming race."],
     ], [
         Q("R2b33q1", "literal", "When did the school hold its sports day?", ["On Sunday", "On Thursday", "On Friday"], 1, [0],
           "The school held its sports day on Thursday.", need_evidence=False),
@@ -660,14 +660,14 @@ PASSAGES = [
           "Fun is what the advertiser thinks; the others can be checked.", need_evidence=False),
     ], glossary=(("beginners", "people who are just starting to learn"), ("cap", "a close-fitting hat")), grade=2),
     P("R2b46", "Thank You, Doctor", "A", "letter", "jobs", "practice", [
-        ["Dear Dr. Mariam,"],
+        ["Dear Dr Mariam,"],
         ["Thank you for looking after me when I had a bad cough.", "At first, I was afraid to come to your clinic.", "But you smiled and showed me your listening tool, called a stethoscope.", "You let me listen to my own heartbeat."],
         ["You told me to drink water, rest and take my medicine.", "Now my cough is gone, and I am back at school.", "When I grow up, I want to help sick children too."],
         ["Your friend, Amir"],
     ], [
         Q("R2b46q1", "author_purpose", "Why is Amir writing to the doctor?", ["To ask for medicine", "To say goodbye", "To thank her"], 2, [1],
           "The first sentence says thank you.", need_evidence=False),
-        Q("R2b46q2", "cause_effect", "How did Dr. Mariam make Amir feel less afraid?", ["She smiled and showed him her stethoscope", "She gave him a toy", "She sang a song"], 0, [3, 4],
+        Q("R2b46q2", "cause_effect", "How did Dr Mariam make Amir feel less afraid?", ["She smiled and showed him her stethoscope", "She gave him a toy", "She sang a song"], 0, [3, 4],
           "She smiled and let him listen to his heartbeat.", need_evidence=False),
         Q("R2b46q3", "literal", "What did the doctor tell Amir to do?", ["Run and swim", "Drink water, rest and take medicine", "Eat only sweets"], 1, [5],
           "She told him to drink water, rest and take his medicine.", need_evidence=False),
@@ -679,7 +679,7 @@ PASSAGES = [
     P("R2b47", "Science Club Trip", "A", "email", "machines", "transfer", [
         ["Subject: Science Club trip on Wednesday", "Dear parents,"],
         ["Our Grade 2 Science Club will visit the Science Centre on Wednesday.", "There, the children will play with magnets, ramps and simple machines.", "They will also watch a short show about the planets."],
-        ["The bus leaves school at nine o'clock and returns at one o'clock.", "Please send a packed lunch, a water bottle and a hat.", "Please also sign the form below by Monday.", "Thank you, Ms. Rana, Science Club teacher"],
+        ["The bus leaves school at nine o'clock and returns at one o'clock.", "Please send a packed lunch, a water bottle and a hat.", "Please also sign the form below by Monday.", "Thank you, Ms Rana, Science Club teacher"],
     ], [
         Q("R2b47q1", "literal", "When will the club visit the Science Centre?", ["Monday", "Wednesday", "Friday"], 1, [2],
           "They will visit on Wednesday.", need_evidence=False),
@@ -689,7 +689,7 @@ PASSAGES = [
           "Please send a packed lunch, a water bottle and a hat.", need_evidence=False),
         Q("R2b47q4", "literal", "By when must the form be signed?", ["Monday", "Wednesday", "Thursday"], 0, [7],
           "Please sign the form by Monday.", need_evidence=False),
-        Q("R2b47q5", "author_purpose", "Why did Ms. Rana write the email?", ["To ask for homework", "To thank the bus driver", "To tell parents about the trip"], 2, [2, 5],
+        Q("R2b47q5", "author_purpose", "Why did Ms Rana write the email?", ["To ask for homework", "To thank the bus driver", "To tell parents about the trip"], 2, [2, 5],
           "She gives the parents the plan and what to bring.", need_evidence=False),
     ], glossary=(("machines", "tools with moving parts that help us work"), ("packed lunch", "food you bring from home in a box or bag")), grade=2),
 ]
