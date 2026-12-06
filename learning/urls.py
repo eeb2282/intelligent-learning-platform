@@ -23,6 +23,7 @@ urlpatterns = [
     path("writing/<str:lid>/", writing.lesson, name="writing_lesson"),
     path("writing/<str:lid>/independent/", writing.lesson, {"mode": "independent"}, name="writing_independent"),
     path("arabic/", arabic.home, name="arabic_home"),
+    path("arabic/say/", arabic.say, name="arabic_say"),
     path("arabic/letters/", arabic.letters, name="arabic_letters"),
     path("arabic/letters/<str:lid>/", arabic.letter, name="arabic_letter"),
     path("arabic/text/<str:tid>/", arabic.text, name="arabic_text"),

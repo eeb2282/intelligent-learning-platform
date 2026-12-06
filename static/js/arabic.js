@@ -184,6 +184,14 @@
   };
   function status(msg) { if (els.status) { els.status.hidden = !msg; els.status.textContent = msg || ""; } }
 
+  /* Recorded audio pack (scripts/build_arabic_audio.py): played first because device voices ignore harakat.
+     A missing clip returns 404 and that piece falls back to the device voice. */
+  var ttsBox = $("[data-tts]");
+  var SAY_URL = ttsBox ? ttsBox.getAttribute("data-say-url") : null;
+  var PACK = !!(ttsBox && ttsBox.getAttribute("data-audio-pack") === "1" && SAY_URL && typeof Audio !== "undefined");
+  var player = PACK ? new Audio() : null;
+  var missingClip = {};
+
   /* ---- voices */
   var voices = [], current = null, voicesLoaded = false;
   var boundarySeen = {};  // voiceKey -> true once real word boundaries arrive
@@ -258,7 +266,7 @@
     var savedRate = load(KEY_RATE);
     if (savedRate) els.rate.value = String(clampRate(savedRate, parseFloat(els.rate.value)));
     showRate();
-    els.rate.addEventListener("input", function () { showRate(); save(KEY_RATE, String(rate())); });
+    els.rate.addEventListener("input", function () { showRate(); save(KEY_RATE, String(rate())); if (player) player.playbackRate = rate(); });
   }
 
   /* ---- speaking: one utterance per chunk, queued one after another */
@@ -273,9 +281,11 @@
     if (watch) { window.clearInterval(watch); watch = null; }
     liveUtterance = null;
     if (synth) { try { synth.cancel(); } catch (e) { /* ignore */ } }
+    if (player) { player.onended = null; player.onerror = null; try { player.pause(); } catch (e) { /* ignore */ } }
     clearMarks();
   }
   function canSpeak() {
+    if (PACK) return true;
     if (!synth || !Utter) { status(MSG.unsupported); renderNotes(); return false; }
     if (voicesLoaded && !voices.length) { status(MSG.noVoice); renderNotes(); return false; }
     return true;
@@ -298,10 +308,33 @@
       if (my !== gen) return;
       if (i >= chunks.length) { done(true); return; }
       var idx = i++, ended = false, quiet = 0;
+      function finish() { if (ended) return; ended = true; if (my === gen) next(); }
+      if (player && !missingClip[chunks[idx]]) {
+        var fellBack = false;
+        var fallBack = function () {
+          if (my !== gen || ended || fellBack) return;
+          fellBack = true; missingClip[chunks[idx]] = true; speakWithVoice();
+        };
+        player.onended = function () { if (my === gen) finish(); };
+        player.onerror = fallBack;
+        player.src = SAY_URL + "?t=" + encodeURIComponent(chunks[idx]);
+        player.playbackRate = rate();
+        try { player.preservesPitch = true; player.webkitPreservesPitch = true; } catch (e) { /* older Safari */ }
+        if (hooks.onChunk) hooks.onChunk(idx);
+        var started = player.play();
+        if (started && started.catch) started.catch(function (err) {
+          if (my !== gen || ended) return;
+          if (err && err.name === "NotAllowedError") { status(MSG.tapAgain); done(false); } else fallBack();
+        });
+        return;
+      }
+      if (hooks.onChunk) hooks.onChunk(idx);
+      speakWithVoice();
+      function speakWithVoice() {
+      if (!synth || !Utter || (voicesLoaded && !voices.length)) { status(MSG.noVoice); renderNotes(); done(false); return; }
       var u = new Utter(chunks[idx]);
       if (current) { u.voice = current; u.lang = current.lang; } else { u.lang = "ar-SA"; }
       u.rate = rate(); u.pitch = 1; u.volume = 1;
-      function finish() { if (ended) return; ended = true; if (my === gen) next(); }
       u.onend = finish;
       u.onerror = function (e) {
         if (ended) return; ended = true;
@@ -317,7 +350,6 @@
         if (hooks.onBoundary) hooks.onBoundary(idx, e);
       };
       liveUtterance = u;  // keep a reference: Chrome can drop events of collected utterances
-      if (hooks.onChunk) hooks.onChunk(idx);
       try { if (synth.paused) synth.resume(); synth.speak(u); } catch (err) { status(MSG.failed); done(false); return; }
       // Watchdog: a few engines never fire onend; if the engine has gone quiet, move on.
       if (watch) window.clearInterval(watch);
@@ -326,6 +358,7 @@
         quiet = (!synth.speaking && !synth.pending) ? quiet + 1 : 0;
         if (quiet >= 5) finish();
       }, 400);
+      }
     }
     next();
     return true;

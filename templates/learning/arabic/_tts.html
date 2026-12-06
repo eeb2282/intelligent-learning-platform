@@ -1,6 +1,7 @@
 {% comment %}Read-to-Me controls (Charter §13: output audio only, no microphone). Driven by static/js/arabic.js.
   passage=True adds play / pause / replay-sentence / stop for a whole text. rate = default speed.{% endcomment %}
-<div class="tts card" data-tts role="group" aria-label="اِقْرَأْ لِي">
+<div class="tts card" data-tts role="group" aria-label="اِقْرَأْ لِي" data-say-url="{% url 'arabic_say' %}"{% if AR_AUDIO_PACK %} data-audio-pack="1"{% endif %}>
+  {% if AR_AUDIO_PACK %}<p class="small muted tts-pack" dir="ltr" lang="en">Using recorded Arabic audio that follows the harakat (made on this computer). Anything not recorded uses the device voice.</p>{% endif %}
   {% if passage %}
   <div class="tts-row">
     <button type="button" class="btn primary" data-tts-play aria-pressed="false" data-label-play="اِقْرَأْ لِي" data-label-continue="تَابِعْ"><span aria-hidden="true">🔊</span> <span data-label>اِقْرَأْ لِي</span></button>

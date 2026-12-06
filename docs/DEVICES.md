@@ -51,7 +51,24 @@ If the page does not load: check both devices are on the same Wi-Fi (not a guest
 still running, and that you allowed incoming connections. Some routers isolate devices ("client isolation"); then use
 the Mac directly.
 
-## 4. Arabic Read-to-Me voices (all devices)
+## 4. Arabic Read-to-Me: recorded audio that follows the harakat (recommended, once)
+
+Built-in device voices (Apple Majed/Maged, Microsoft) decide the vowels themselves and often ignore the harakat.
+To fix this, record the audio pack once on the Mac with a free, offline Jordanian Arabic voice:
+
+```
+cd ~/Developer/intelligent-learning-platform
+conda activate ilp
+bash scripts/setup_arabic_voice.sh
+```
+
+It installs the open-source Piper engine, downloads the voice (about 63 MB, once) and records about 9,000 clips
+(letters, texts and vocabulary first, then grammar). It can be stopped with Ctrl+C and re-run: finished clips are
+kept. The site does not need restarting; refresh the Arabic page. Every device that opens the site from the Mac
+(iPhone, iPad, Windows) then hears the recordings. Anything not recorded falls back to the device voice.
+Check the result on the **Voice check** panel (Arabic letters page): كَتَبَ / كُتِبَ / كُتُبٌ must sound different.
+
+## 5. Arabic Read-to-Me device voices (fallback)
 
 Read-to-Me uses the device's own built-in voice (output only; the site never uses the microphone).
 
@@ -64,7 +81,7 @@ Read-to-Me uses the device's own built-in voice (output only; the site never use
 - Device voices differ in how well they pronounce harakat. Use the **Voice check** page in the Arabic academy to
   hear whether your device's voice reads vowelled words correctly.
 
-## 5. Windows laptop
+## 6. Windows laptop
 
 ```
 git clone https://github.com/eeb2282/intelligent-learning-platform.git
@@ -74,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run.ps1
 ```
 Then open http://localhost:8000.
 
-## 6. Safety notes
+## 7. Safety notes
 
 - Use only on your private home Wi-Fi. Do not use on public or shared networks.
 - Anyone on your home Wi-Fi who knows the address still needs the parent password to see anything.

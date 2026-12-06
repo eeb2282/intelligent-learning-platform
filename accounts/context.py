@@ -23,5 +23,7 @@ def academy_of(path):
 
 def learner_context(request):
     learner = current_learner(request) if getattr(request, "user", None) and request.user.is_authenticated else None
+    from domain.arabic import audio
     return {"active_learner": learner, "SYNTHETIC_ONLY": settings.SYNTHETIC_ONLY, "ASSET_VERSION": ASSET_VERSION,
-            "THEME": academy_of(getattr(request, "path", "/"))}
+            "THEME": academy_of(getattr(request, "path", "/")),
+            "AR_AUDIO_PACK": bool(learner) and audio.available()}

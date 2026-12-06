@@ -14,30 +14,7 @@ from .. import services
 # and diacritic-sensitive words, so a parent can HEAR whether this device's voice honours the
 # harakat. Nothing is measured or scored automatically; device voices vary.
 # Each group: (title, what to listen for, [(arabic, transliteration, meaning)]).
-VOICE_CHECK = [
-    ("Short vowels change the meaning",
-     "Three different words. If they all sound the same, this voice is ignoring the vowel marks.",
-     [("كَتَبَ", "kataba", "he wrote"), ("كُتِبَ", "kutiba", "it was written"), ("كُتُبٌ", "kutub(un)", "books")]),
-    ("Shadda doubles a letter",
-     "The second word of each pair should hold the doubled consonant (ll, rr).",
-     [("عَلِمَ", "ʿalima", "he knew"), ("عَلَّمَ", "ʿallama", "he taught"),
-      ("دَرَسَ", "darasa", "he studied"), ("دَرَّسَ", "darrasa", "he taught (a subject)")]),
-    ("Sukun: no vowel",
-     "In the first word there is no vowel between l and b; in the second there is.",
-     [("قَلْبٌ", "qalb(un)", "heart"), ("قَلَبَ", "qalaba", "he turned (it) over")]),
-    ("Sun and moon letters",
-     "Sun letters: the l of al- is silent and the next letter is doubled. Moon letters: the l is heard.",
-     [("الشَّمْسُ", "ash-shams(u)", "the sun"), ("النُّورُ", "an-nūr(u)", "the light"),
-      ("الْقَمَرُ", "al-qamar(u)", "the moon"), ("الْبَابُ", "al-bāb(u)", "the door")]),
-    ("Tanween (case endings) inside a sentence",
-     "Listen to the middle word: kitābun, kitāban, kitābin.",
-     [("هَذَا كِتَابٌ جَدِيدٌ.", "hādhā kitābun jadīd", "this is a new book"),
-      ("قَرَأْتُ كِتَابًا مُفِيدًا.", "qaraʾtu kitāban mufīdā", "I read a useful book"),
-      ("نَظَرْتُ فِي كِتَابٍ جَمِيلٍ.", "naẓartu fī kitābin jamīl", "I looked in a beautiful book")]),
-    ("A full sentence",
-     "The a of al- is dropped after a vowel (dhahaba l-waladu), and the last word may be read in pause.",
-     [("ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ.", "dhahaba l-waladu ilā l-madrasah", "the boy went to school")]),
-]
+from domain.arabic.voice_check import VOICE_CHECK  # noqa: E402
 
 
 def _ctx(learner, **kw):
@@ -287,3 +264,18 @@ def _grammar_topics(request, learner):
     return render(request, "learning/topics.html", _ctx(learner, grades=grades, open_grade=learner.arabic_level,
                                                         title="الْقَوَاعِدُ وَالْإِمْلَاءُ", grade_word="الْمُسْتَوَى", rtl=True,
                                                         back=("arabic_home", "🌙 الْعَرَبِيَّةُ")))
+
+
+@learner_required
+def say(request):
+    """Recorded clip for a piece of Arabic (audio pack, domain/arabic/audio.py), or 404 so the
+    browser falls back to the device voice. Only reads files named by a hex key inside data/audio/ar."""
+    from django.http import FileResponse
+    from domain.arabic import audio
+    text = request.GET.get("t", "")[:600]
+    path = audio.path_for(audio.key(text))
+    if path is None:
+        raise Http404
+    resp = FileResponse(open(path, "rb"), content_type=audio.CONTENT_TYPES.get(path.suffix, "application/octet-stream"))
+    resp["Cache-Control"] = "private, max-age=86400"
+    return resp

@@ -1006,3 +1006,27 @@ class ChessCoachTests(Base):
         self.assertEqual(self.client.post(url, "[1, 2]", content_type="application/json").status_code, 400)
         self.assertEqual(self.save(id="m", mistakes="lots").status_code, 200)
         self.assertEqual(self.save(id="e", errors="nope").json()["errors_recorded"], 0)
+
+
+class ArabicAudioPackTests(Base):
+    def test_clip_is_served_when_recorded_and_404_otherwise(self):
+        import tempfile
+        from pathlib import Path
+        from domain.arabic import audio
+        self.as_learner(self.younger)
+        text = "كَتَبَ"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(audio, "AUDIO_DIR", Path(tmp)):
+            self.assertEqual(self.client.get(reverse("arabic_say"), {"t": text}).status_code, 404)
+            self.assertNotContains(self.client.get(reverse("arabic_letters")), "data-audio-pack")
+            k = audio.key(text)
+            (Path(tmp) / k[:2]).mkdir()
+            (Path(tmp) / k[:2] / f"{k}.m4a").write_bytes(b"fake-audio")
+            r = self.client.get(reverse("arabic_say"), {"t": text + "."})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r["Content-Type"], "audio/mp4")
+            self.assertEqual(b"".join(r.streaming_content), b"fake-audio")
+            self.assertContains(self.client.get(reverse("arabic_letters")), 'data-audio-pack="1"')
+
+    def test_clips_need_a_signed_in_family(self):
+        self.client.logout()
+        self.assertNotEqual(self.client.get(reverse("arabic_say"), {"t": "كَتَبَ"}).status_code, 200)
