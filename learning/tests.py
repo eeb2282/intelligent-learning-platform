@@ -982,6 +982,16 @@ class ChessCoachTests(Base):
         self.older.save()
         self.assertContains(self.client.get(reverse("chess_play")), 'data-coach="0"')
 
+    def test_coach_switch_starts_off_in_practice_and_is_absent_in_test_games(self):
+        opp = "?opponent=tilly"
+        practice = self.client.get(reverse("chess_play") + opp)
+        self.assertContains(practice, 'data-coach-toggle aria-pressed="false"')
+        self.assertContains(practice, "Coach off")
+        self.assertNotContains(self.client.get(reverse("chess_play") + opp + "&mode=assessment"), "data-coach-toggle")
+        self.older.chess_coach = False   # parent turned the coach off entirely
+        self.older.save()
+        self.assertNotContains(self.client.get(reverse("chess_play") + opp), "data-coach-toggle")
+
     def test_reviewed_errors_recorded_once_and_validated(self):
         errors = [{"ply": 4, "code": "hanging_piece", "san": "Qxf7+"},
                   {"ply": 5, "code": "hanging_piece", "san": "Kxf7"},       # opponent's move: ignored

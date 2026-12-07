@@ -70,6 +70,7 @@
         <button class="btn small ghost" type="button" data-resign>Resign</button>
         <button class="btn small ghost" type="button" data-flip>⇅ Flip board</button>
         <button class="btn small ghost" type="button" data-sound aria-pressed="true">🔊 Sound on</button>
+        {% if coach %}<button class="btn small ghost" type="button" data-coach-toggle aria-pressed="false">🧑‍🏫 Coach off</button>{% endif %}
         {% if mode != "assessment" %}<button class="btn small ghost" type="button" data-eval-toggle aria-pressed="false">📊 Eval bar</button>{% endif %}
       </div>
       {% if mode != "assessment" %}<div class="retry card" data-retry hidden>

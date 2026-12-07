@@ -47,6 +47,37 @@
     return out;
   }
 
+  /*
+   * Celebration label for a learner's best move, from the search only (never a guess):
+   *  "brilliant": the best move puts a knight, bishop, rook or queen where it can be won (undefended, or attacked by a
+   *               cheaper piece), worth at least two pawns more than anything it captures, and the search line still
+   *               does not lose material (or it forces mate). A real sacrifice that works.
+   *  "great":     the only good move: every other move is at least two pawns worse, alternatives were not already
+   *               fine, and it is not a simple recapture, a reply to check, or a move in an already won position.
+   * Returns null otherwise.
+   */
+  function highlight(before, after, list, bestE, playedE, mover, opp, playedMate, dPlayed) {
+    var pm = playedE.move;
+    if (pm.uci !== bestE.move.uci) return null;
+    var t = pm.promotion ? "p" : pm.piece;
+    if (t && t !== "p" && t !== "k" && bestE.score > -300) {
+      var to = C.sq(pm.to), att = after.attackers(to, opp);
+      if (att.length) {
+        var def = after.attackers(to, mover);
+        var cheapest = Math.min.apply(null, att.map(function (x) { return VALUE[x.piece.toLowerCase()] || 10000; }));
+        var givenUp = VALUE[t] - (pm.captured ? VALUE[pm.captured] : 0);
+        if ((!def.length || cheapest < VALUE[t]) && givenUp >= SIG && (dPlayed >= -50 || playedMate > 0)) return "brilliant";
+      }
+    }
+    if (list.length < 2 || before.inCheck() || bestE.score >= 600 || bestE.score < -300) return null;
+    var last = before.history && before.history[before.history.length - 1];
+    if (pm.captured && last && last.captured && last.uci && last.uci.slice(2, 4) === pm.to) return null; // recapture
+    if (pm.captured && !before.attackers(C.sq(pm.to), opp).length) return null; // taking a free piece is "nice", not "great"
+    var second = list[1].score;
+    if (bestE.score - second >= SIG && second < 100) return "great";
+    return null;
+  }
+
   function slim(m) { return m ? { san: m.san, uci: m.uci, from: m.from, to: m.to } : null; }
 
   /*
@@ -111,6 +142,7 @@
     else if (out.loss >= SIG && matLoss >= SIG) out.cls = "blunder";
     else if (out.loss >= 120) out.cls = "mistake";
     else out.cls = "good";
+    if (out.cls === "best") out.highlight = highlight(before, after, list, bestE, playedE, mover, opp, playedMate, dPlayed);
 
     if (out.cls === "blunder" || out.cls === "mistake") {
       out.critical = out.cls === "blunder";

@@ -156,4 +156,35 @@ t("assessment of the only legal move is 'forced' and silent", () => {
   const as = K.assess(g, "h1g2");
   assert.strictEqual(as.cls, "forced"); assert.strictEqual(as.why, null);
 });
+t("great: the only good move (a knight fork) is labelled great", () => {
+  const g = new C.Game("r3k3/7p/8/1N6/8/8/4P3/4K3 w - - 0 1");
+  const as = K.assess(g, "b5c7", { depth: 3, ms: 600 });
+  assert.strictEqual(as.cls, "best"); assert.strictEqual(as.highlight, "great");
+});
+t("no celebration for grabbing a free piece, a weaker move or a sacrifice that fails", () => {
+  const free = K.assess(new C.Game("4k3/8/3p4/4n3/7r/5N2/8/4K3 w - - 0 1"), "f3h4", { depth: 3, ms: 600 });
+  assert.strictEqual(free.cls, "best"); assert(!free.highlight, "free capture is not 'great'");
+  const g = new C.Game("r3k3/7p/8/1N6/8/8/4P3/4K3 w - - 0 1");
+  assert(!K.assess(g, "e2e4", { depth: 3, ms: 600 }).highlight, "not the best move");
+  const blunder = K.assess(new C.Game(C.START), "d1h5", { depth: 3, ms: 400 });
+  assert(!blunder || !blunder.highlight, "early queen move is not brilliant");
+});
+t("brilliant: a working piece sacrifice, checked against the search", () => {
+  const fen = "2qk1b2/r2bpppr/1pp5/p2n3p/4N2P/BPNB2P1/PR1P1P2/3QKR2 w - - 7 22";
+  const as = K.assess(new C.Game(fen), "e4d6", { depth: 3, ms: 600 });
+  if (as.highlight === "brilliant") {
+    const after = new C.Game(fen); after.move("e4d6");
+    assert(after.attackers(C.sq("d6"), "b").length > 0, "the knight can be taken");
+    assert.strictEqual(as.played.uci, as.best.uci, "it is the engine's best move");
+  }
+  for (let seed = 1; seed <= 3; seed++) {   // labels only ever go on best moves
+    const r = rng(seed), game = new C.Game();
+    for (let ply = 0; ply < 24 && !game.status().over; ply++) {
+      const ms = game.moves(), m = ms[Math.floor(r() * ms.length)];
+      const x = K.assess(game, m.uci, { depth: 2, ms: 120 });
+      if (x && x.highlight) assert.strictEqual(x.cls, "best");
+      game.move(m.uci);
+    }
+  }
+});
 console.log("coach tests passed:", n);

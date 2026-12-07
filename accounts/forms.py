@@ -17,7 +17,7 @@ class LearnerForm(forms.ModelForm):
                    "board_theme": forms.Select(choices=[("classic", "Classic"), ("ocean", "Ocean"), ("petra", "Petra rose"), ("forest", "Forest")])}
         labels = {"math_band": "Maths starting band", "reading_band": "Reading starting band",
                   "arabic_level": "Arabic starting level (1-6, one per school grade)", "show_harakat": "Show Arabic diacritics (harakat)",
-                  "chess_coach": "Chess coach on during practice games"}
+                  "chess_coach": "Allow the chess coach in practice games (each game starts with it off; your child can switch it on)"}
 
 
 class PasswordConfirmForm(forms.Form):

@@ -122,7 +122,10 @@
   function initPlay(box) {
     var opp = O.byId(box.getAttribute("data-opponent"));
     var mode = box.getAttribute("data-mode");
-    var coachOn = mode !== "assessment" && box.getAttribute("data-coach") === "1" && !!K;
+    // The coach is available in practice games (parent setting) but every game starts with it off;
+    // the learner can switch it on or off at any time. A game counts as coached if it was ever on.
+    var coachAllowed = mode !== "assessment" && box.getAttribute("data-coach") === "1" && !!K;
+    var coachOn = false, coachUsed = false;
     var side = box.getAttribute("data-color") === "b" ? "b" : "w", botSide = side === "w" ? "b" : "w";
     var bridge = new Bridge(box.getAttribute("data-play-worker-url"), box.getAttribute("data-worker-url"));
     var q = function (sel) { return box.querySelector(sel); };
@@ -306,7 +309,7 @@
         q("[data-result-title]").textContent = draw ? "It's a draw!" : youWin ? "You won!" : opp.name + " won this time";
         q("[data-result-line]").textContent = "“" + bubble.textContent + "” (" + reason + ")";
       }
-      saveBody = { id: gameId, bot: opp.id, mode: mode, coached: coachOn, color: side, result: result, reason: reason,
+      saveBody = { id: gameId, bot: opp.id, mode: mode, coached: coachUsed, color: side, result: result, reason: reason,
                    moves: sans(), mistakes: mistakes, takebacks: takebacks };
       post(box.getAttribute("data-save-url"), saveBody)
         .then(function (r) {
@@ -398,14 +401,16 @@
       if (!made) { board.render(); return; }
       board.clearCoach();
       if (afterMove(made, true)) return;
-      if (!coachOn) { botTurn(); return; }
+      // Practice games: every move is checked (for great/brilliant celebrations); the coach only talks when on.
+      if (mode === "assessment") { botTurn(); return; }
       var myEpoch = epoch;
       busy = true; board.enabled = false;
       var hist = ucis();
       bridge.run({ cmd: "assess", moves: hist.slice(0, -1), uci: made.uci, opts: { depth: 3, ms: 600 } }, 6000).then(function (as) {
         if (myEpoch !== epoch || over) return;
         busy = false;
-        var note = as ? commentator.next(as) : null;
+        if (as && as.highlight && live()) celebrate(as.highlight, as.played.san);
+        var note = as && coachOn ? commentator.next(as) : null; // coach off (or switched off while thinking): stay quiet
         if (note) {
           feed.add("🧑‍🏫 " + note.text, note.kind);
           if (live()) { markNote(board, note); board.render(); }
@@ -414,6 +419,35 @@
         }
         botTurn();
       });
+    }
+
+    // A short burst in the middle of the board for a great or brilliant move (never in test games).
+    function celebrate(kind, san) {
+      var host = q("[data-board]");
+      if (!host) return;
+      var old = host.querySelector(".celebrate");
+      if (old) old.remove();
+      var el = document.createElement("div");
+      el.className = "celebrate celebrate-" + kind;
+      el.setAttribute("aria-hidden", "true");
+      var burst = document.createElement("div");
+      burst.className = "celebrate-burst";
+      for (var i = 0; i < 12; i++) burst.appendChild(document.createElement("span"));
+      var badge = document.createElement("div");
+      badge.className = "celebrate-badge";
+      var sym = document.createElement("span");
+      sym.className = "celebrate-sym";
+      sym.textContent = kind === "brilliant" ? "!!" : "!";
+      var word = document.createElement("span");
+      word.className = "celebrate-word";
+      word.textContent = kind === "brilliant" ? "Brilliant!" : "Great move!";
+      badge.appendChild(sym); badge.appendChild(word);
+      el.appendChild(burst); el.appendChild(badge);
+      host.appendChild(el);
+      setTimeout(function () { el.remove(); }, 1700);
+      Sound.play(kind === "brilliant" ? "brilliant" : "great");
+      feed.add(kind === "brilliant" ? "✨ Brilliant! " + san + " gives up material, and it works."
+                                    : "⭐ Great move! " + san + " was the only really good move here.", "good");
     }
 
     function takeBack() {
@@ -470,12 +504,30 @@
     });
     soundToggle(q("[data-sound]"));
 
+    // ------------------------------------------------------------ coach switch
+    var coachBtn = q("[data-coach-toggle]");
+    function setCoach(on) {
+      coachOn = coachAllowed && on;
+      if (coachOn) coachUsed = true;
+      if (coachBtn) {
+        coachBtn.setAttribute("aria-pressed", coachOn ? "true" : "false");
+        coachBtn.textContent = coachOn ? "🧑‍🏫 Coach on" : "🧑‍🏫 Coach off";
+      }
+      if (!coachOn) board.clearCoach();
+    }
+    if (coachBtn) coachBtn.addEventListener("click", function () {
+      if (over) return;
+      setCoach(!coachOn);
+      if (coachOn) { if (commentator) commentator.reset(); feed.add("🧑‍🏫 Coach on. I'll speak up only at important moments.", "idea"); }
+      else feed.add("Coach off. You're on your own!", "info");
+    });
+
     // ---------------------------------------------------------------- start
     if (commentator) commentator.reset();
     bubble.textContent = opp.greeting;
     renderMoves(); renderMaterial();
     if (mode === "assessment") feed.add("Test game: the coach stays quiet. Show what you can do!", "info");
-    else if (coachOn) feed.add("🧑‍🏫 I'll speak up only at important moments.", "idea");
+    else if (coachAllowed) feed.add("The coach is off. Tap 🧑‍🏫 Coach if you want tips at important moments.", "info");
     setTimeout(function () { if (!game.history.length) say("start"); }, 1800);
     if (game.turn !== side) botTurn();
   }

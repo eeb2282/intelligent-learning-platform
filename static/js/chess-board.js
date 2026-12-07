@@ -87,6 +87,8 @@
         else if (kind === "check") { this.tone(c, t, 660, 0, 0.09, "sine", 0.05); this.tone(c, t + 0.1, 880, 0, 0.12, "sine", 0.05); }
         else if (kind === "end") { [523, 659, 784].forEach(function (f, i) { Sound.tone(c, t + i * 0.12, f, 0, 0.16, "sine", 0.05); }); }
         else if (kind === "soft") this.tone(c, t, 300, 0, 0.06, "sine", 0.03);
+        else if (kind === "great") { [659, 988].forEach(function (f, i) { Sound.tone(c, t + i * 0.09, f, 0, 0.14, "sine", 0.05); }); }
+        else if (kind === "brilliant") { [784, 988, 1175, 1568].forEach(function (f, i) { Sound.tone(c, t + i * 0.07, f, 0, 0.18, "triangle", 0.045); }); }
       } catch (e) { /* audio is optional */ }
     },
     // Pick the sound for a decorated move just made in `game` (after the move).
