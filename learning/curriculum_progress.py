@@ -254,7 +254,7 @@ def stored_grade(learner, academy):
     """Grade from learner.start_grades (placement, level-up or parent move-up), or None. A maths/reading entry is
     ignored once the parent has changed that subject's band in the profile form (the parent's estimate wins)."""
     entry = (getattr(learner, "start_grades", None) or {}).get(academy)
-    if not isinstance(entry, dict) or not isinstance(entry.get("grade"), int) or not 1 <= entry["grade"] <= 6:
+    if not isinstance(entry, dict) or not isinstance(entry.get("grade"), int) or not 1 <= entry["grade"] <= top_grade(academy):
         return None
     if academy in ("math", "reading") and getattr(learner, GRADE_FIELDS[academy][0]) != entry.get("band"):
         return None
@@ -279,10 +279,15 @@ def starting_grade(learner, academy):
     return 1
 
 
+def top_grade(academy):
+    """Highest grade an academy offers (writing continues past Grade 6 to 13 = College)."""
+    return max(curriculum.GRADES_BY_ACADEMY.get(academy, curriculum.GRADES))
+
+
 def set_start_grade(learner, academy, grade, by):
     """Record a new provisional starting grade for one academy (subjects stay independent of each other)."""
     from django.utils import timezone
-    grade = max(1, min(6, int(grade)))
+    grade = max(1, min(top_grade(academy), int(grade)))
     if academy == "arabic":
         learner.arabic_level = grade
         learner.save(update_fields=["arabic_level"])
@@ -340,7 +345,7 @@ def maybe_promote(learner, academy, m=None):
         field, values = GRADE_FIELDS[academy]
         current = getattr(learner, field)
         span = [g for g, v in values.items() if v == current]
-    if not span or max(span) >= 6:
+    if not span or max(span) >= top_grade(academy):
         return None
     m = m or academy_map(learner, academy)
     rows = [r for g in m["grades"] if g["grade"] in span for r in g["units"]]
@@ -361,7 +366,7 @@ def move_up_early(learner, academy):
     if academy not in PROMOTABLE:
         return None
     g = starting_grade(learner, academy)
-    if g >= 6:
+    if g >= top_grade(academy):
         return None
     return set_start_grade(learner, academy, g + 1, "parent")
 

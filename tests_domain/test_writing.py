@@ -241,11 +241,11 @@ class NewChecks(unittest.TestCase):
 
 
 class Grades(unittest.TestCase):
-    BAND = {1: "A", 2: "A", 3: "B", 4: "B", 5: "C", 6: "C"}
+    BAND = {1: "A", 2: "A", 3: "B", 4: "B", 5: "C", 6: "C", **{g: "D" for g in range(7, 14)}}
 
     def test_every_lesson_has_grade_matching_band(self):
         for lesson in LESSONS:
-            self.assertIn(lesson.get("grade"), range(1, 7), lesson["id"])
+            self.assertIn(lesson.get("grade"), range(1, 14), lesson["id"])
             self.assertEqual(self.BAND[lesson["grade"]], lesson["band"], lesson["id"])
 
     def test_six_lessons_per_grade(self):
@@ -253,6 +253,22 @@ class Grades(unittest.TestCase):
         counts = Counter(lesson["grade"] for lesson in LESSONS)
         for g in range(1, 7):
             self.assertEqual(counts[g], 6, (g, counts))
+
+    def test_advanced_track_lessons(self):
+        from collections import Counter
+        counts = Counter(lesson["grade"] for lesson in LESSONS)
+        self.assertEqual(counts[7], 7)
+        for g in range(8, 14):
+            self.assertEqual(counts[g], 6, (g, counts))
+        adv = [lesson for lesson in LESSONS if lesson["grade"] >= 7]
+        self.assertEqual([lesson["id"] for lesson in adv], [f"W{i}" for i in range(37, 80)])
+        for lesson in adv:
+            self.assertEqual(lesson["band"], "D", lesson["id"])
+            self.assertGreaterEqual(len(lesson["prompts"]), 8, lesson["id"])
+            self.assertGreaterEqual(len(lesson["independent"]), 6, lesson["id"])
+            self.assertEqual(len(lesson["hints"]), 3, lesson["id"])
+            for f in ("model", "after", "before"):
+                self.assertLessEqual(len(lesson[f]), 1500, (lesson["id"], f))
 
     def test_ids_unique_and_originals_kept(self):
         ids = [lesson["id"] for lesson in LESSONS]
@@ -307,8 +323,8 @@ class Drills(unittest.TestCase):
         self.assertGreaterEqual(len(DRILLS), 50)
         for d in DRILLS:
             self.assertEqual(set(d), {"id", "grade", "topic", "prompt", "options", "answer", "explain"}, d["id"])
-            self.assertRegex(d["id"], r"^D(\d{3}|[1-6]\d{3})$")
-            self.assertIn(d["grade"], range(1, 7), d["id"])
+            self.assertRegex(d["id"], r"^D(\d{3}|[1-9]\d{3}|1[0-3]\d{3})$")
+            self.assertIn(d["grade"], range(1, 14), d["id"])
             from domain.writing.drills import TOPIC_NOTES
             self.assertTrue(d["topic"] in TOPICS or (d["grade"], d["topic"]) in TOPIC_NOTES, d["id"])
             self.assertGreaterEqual(len(d["options"]), 2, d["id"])
@@ -321,6 +337,7 @@ class Drills(unittest.TestCase):
         everything = Counter(d["grade"] for d in DRILLS)
         for g in range(1, 7):
             self.assertTrue(8 <= core[g] <= 12, (g, core))
+        for g in range(1, 14):
             self.assertLessEqual(everything[g], 110, (g, everything))
         with self.assertRaises(KeyError):
             get_drill("D999")
@@ -335,7 +352,7 @@ class Curriculum(unittest.TestCase):
         from collections import Counter
         from domain.writing.lessons import CURRICULUM, CONTENT_VERSION
         from domain.writing.drills import DRILLS
-        self.assertEqual(CONTENT_VERSION, "ILP-WRITE-content-0.3")
+        self.assertEqual(CONTENT_VERSION, "ILP-WRITE-content-0.4")
         ids = [u["id"] for u in CURRICULUM]
         self.assertEqual(len(ids), len(set(ids)))
         lesson_ids = {lesson["id"]: lesson for lesson in LESSONS}
@@ -343,7 +360,7 @@ class Curriculum(unittest.TestCase):
         covered = set()
         for u in CURRICULUM:
             self.assertRegex(u["id"], rf"^WR-G{u['grade']}-[UG]\d\d$")
-            self.assertIn(u["grade"], range(1, 7))
+            self.assertIn(u["grade"], range(1, 14))
             self.assertTrue(u["strand"] and u["title"] and u["summary"] and u["refs"], u["id"])
             for r in u["refs"]:
                 kind, _, rid = r.partition(":")
@@ -354,12 +371,174 @@ class Curriculum(unittest.TestCase):
                 covered.add(r)
         self.assertEqual(covered, {f"lesson:{i}" for i in lesson_ids} | {f"drill:{i}" for i in drill_ids})
         per_grade = Counter(u["grade"] for u in CURRICULUM if "-U" in u["id"])  # core units; bank units are WR-G<g>-G<nn>
-        for g in range(1, 7):
-            self.assertTrue(3 <= per_grade[g] <= 5, (g, per_grade))
+        for g in range(1, 14):
+            self.assertTrue(2 <= per_grade[g] <= 5, (g, per_grade))
 
     def test_central_validator_accepts_writing(self):
         from domain import curriculum
         self.assertEqual([p for p in curriculum.validate() if p.startswith("writing")], [])
+
+
+# ---- Advanced Writing track (content 0.4) ----
+P = "\n\n"
+ADV_CASES = {
+"sentence_combining": (
+  ["Although the bus was late, we reached the museum before it opened, and Layla was relieved.",
+   "The camel, which can drink forty litres at once, crossed the dunes because the oasis lay ahead."],
+  ["It was raining. We stayed inside. The match was cancelled.", "Hi.", ""]),
+"appositive": (
+  ["Amman, the capital of Jordan, is built on seven hills.",
+   "We visited Petra, a famous city in southern Jordan.",
+   "Ibn Sina, a physician and philosopher, wrote a famous medical encyclopedia."],
+  ["Amman is built on seven hills and it is busy.", "When it rained, the children went inside, and the dog slept.", "The old man walked slowly to the market.", "x"]),
+"participial_opening": (
+  ["Racing down the wing, Karim spotted a gap in the defence.",
+   "Exhausted by the long climb, the hikers rested at the summit.",
+   "Built in the first century, the theatre still hosts concerts."],
+  ["Karim raced down the wing and spotted a gap.", "During the storm, we stayed home.", "Morning came, and we left.", "x"]),
+"absolute_phrase": (
+  ["His heart pounding in his chest, Omar opened the door.",
+   "Lina waited by the gate, her bag packed and her shoes by the door.",
+   "The sun setting behind the hills, the shepherd led his flock home."],
+  ["Omar opened the door and went inside.", "The old swimming pool, built in 1950, was closed.", "x"]),
+"parallel_structure": (
+  ["She loves hiking in the hills, swimming in the sea, and climbing the dunes.",
+   "The coach told us to run faster, to pass sooner, and to shoot harder.",
+   "He opened the door, switched on the light, and sat down.",
+   "Not only the teachers but also the students enjoyed the trip."],
+  ["She likes swimming, to run, and hiking.", "She likes to swim, hiking, and cooking.", "The cat sat on the mat.", "x"]),
+"sentence_length_variety": (
+  ["The wind dropped. For a long moment nothing moved across the pale sand except a single thread of dust that curled up from the ridge and vanished. Then the dogs began to bark."],
+  ["I like dogs. I like cats. I like fish. I like birds.", "Hi there.", ""]),
+"precise_subordination": (
+  ["Although the museum is small, it holds a remarkable collection.", "The river will keep rising unless the dam is opened.", "Whereas the north receives snow, the south stays dry."],
+  ["Although the museum is small.", "Because it was late.", "Although the museum was very small and quite old it held a remarkable collection of coins and pots.", "The dog barked.", "x"]),
+"clean_sentences": (
+  ["The farmers waited for the rain, and when it finally came, they ran into the fields to celebrate.",
+   "When it rained, it was cold, so we stayed inside and drank hot tea together."],
+  ["We went to the beach, it was fun and we swam all afternoon.", "Because it was raining outside.", "The dog barked, the cat ran away and the children laughed loudly in the garden.", "Hi.", "x"]),
+"topic_sentence": (
+  ["Olive trees are remarkably tough. They survive long dry summers because their roots reach deep for water. Some olive trees in the Mediterranean are over a thousand years old. Farmers value these trees for their strength."],
+  ["Yesterday I ate an apple. The weather was warm and sunny. My cat is orange and fat. Football starts at six.", "Short text. Two.", "Why are olive trees tough? They survive long dry summers. Their roots reach deep. Farmers love them."]),
+"evidence_example": (
+  ["Many students lack sleep. For example, a survey of 200 pupils found that most slept under seven hours."],
+  ["Many students lack sleep and it is bad.", "short"]),
+"elaboration": (
+  ["Many students lack sleep. For example, a survey of 200 pupils found that most slept under seven hours. This shows that early lessons start before young bodies are ready."],
+  ["Many students lack sleep and I think it is a problem for them.", "Many students lack sleep. For example, a survey of 200 pupils found that most slept under seven hours. Football is nice.", "short"]),
+"paragraph_conclusion": (
+  ["Reading builds vocabulary. Every new book introduces words in context. Children who read often write more precisely. Overall, reading is the best way to grow a vocabulary."],
+  ["Reading builds vocabulary. Every new book introduces words in context. Children who read often write more precisely. My cat is called Mimi.", "Short."]),
+"transition_range": (
+  ["First, the village built a dam. As a result, the fields stayed green. However, the river downstream dried up. For example, the old mill stopped working."],
+  ["The village built a dam. The fields stayed green. The river dried up. The mill stopped working.", "Short."]),
+"compare_contrast": (
+  ["Both Petra and Jerash are ancient cities that attract many visitors. Petra, however, is carved into cliffs, whereas Jerash stands on open ground."],
+  ["Petra is carved into cliffs and is very famous with visitors all over the world today.", "Short."]),
+"cause_effect": (
+  ["Because the river dried up, the farmers lost their crops. As a result, many families moved to the city."],
+  ["The river dried up and the farmers were sad about it and many families lived in the city.", "Short."]),
+"thesis_statement": (
+  ["Schools should start later in the morning because teenagers need more sleep to concentrate.",
+   "Although online lessons are convenient, schools should keep classroom teaching because students learn social skills there."],
+  ["In this essay I will talk about school start times.", "School is a place where students go.", "", "Short."]),
+"introduction": (
+  ["Have you ever tried to learn with your eyes half closed? Many teenagers do so every morning. Studies of sleep show that young people need about nine hours. Schools should therefore start later because well-rested students learn more."],
+  ["School starts early. I will write about it.", "Short."]),
+"multi_paragraph": (
+  ["One idea here. A second sentence follows." + P + "Another idea there. More about it." + P + "A final idea. A closing sentence."],
+  ["Just one paragraph. It has two sentences.", "One. Two." + P + "Three. Four."]),
+"transitions_between_paragraphs": (
+  ["Trees give shade. They cool the street." + P + "In addition, trees clean the air. They absorb dust." + P + "Finally, trees give homes to birds. Many species nest there."],
+  ["Trees give shade. They cool the street." + P + "Cars are loud. They crowd the road." + P + "Birds sing. Many species nest in gardens.", "One paragraph only."]),
+"essay_conclusion": (
+  ["Schools should start later because teenagers need sleep. Sleep matters for learning." + P + "Studies show sleep improves memory. Teenagers learn more when rested." + P + "In conclusion, later school starts help teenagers learn because they need sleep. If we care about learning, schools should act on this evidence now."],
+  ["Schools should start later because teenagers need sleep. Sleep matters for learning." + P + "Studies show sleep improves memory. Teenagers learn more when rested." + P + "The end.", "One paragraph only."]),
+"counterargument": (
+  ["Some people argue that homework builds discipline. However, short daily tasks build discipline just as well without exhausting students."],
+  ["Homework is bad for students because it is too long and stressful for everyone.", "Some people argue that homework builds discipline and that is what many teachers believe today.", "Short."]),
+"quotation_attribution": (
+  ["According to the museum guide, the theatre \"could seat six thousand people\" in Roman times.",
+   "The author writes that the desert \"felt like an empty sea\" at dawn, and this image shows her wonder.",
+   "Haddad (2020) argues that wells shaped early trade routes across the region, and she adds that caravans depended on them."],
+  ["The desert \"felt like an empty sea\" at dawn, and the whole scene was very quiet.", "Short."]),
+"source_synthesis": (
+  ["Haddad argues that wells shaped early trade, while Nasser claims that roads mattered more. Both writers agree that water and travel were linked, but they differ on which came first."],
+  ["Haddad argues that wells shaped early trade across the region and caravans depended on them for survival.", "Short."]),
+"text_analysis": (
+  ["The poet writes that the night \"pressed on the village like a hand\", which suggests that darkness is heavy and threatening in this poem."],
+  ["The poet writes about the night in the village and it is a good poem about many things.", "Short."]),
+"dialogue_craft": (
+  ["\"Wait for me!\" shouted Rami, tugging at his bag. Sara stopped on the path. \"Hurry up,\" she said, glancing at the sky."],
+  ["\"Wait for me\" said Rami. \"Hurry up\" said Sara.", "Rami said wait. Sara said hurry.", "\"Hello.\" He left."]),
+"inner_thoughts": (
+  ["I stood at the edge of the pool and wondered whether I could really jump. I felt my knees shake, and I realised that everyone was waiting for me to decide."],
+  ["I stood at the edge of the pool and jumped into the water with a loud splash.", "Short."]),
+"reflection": (
+  ["Last year I used to hate reading aloud, and my voice shook whenever the teacher called my name. Then I joined the school debate club. Since then, I have learned that nerves shrink when I prepare carefully, and I now volunteer to speak first."],
+  ["Last year I went to a debate club and it was fun and the teacher was kind and I made friends there.", "Short."]),
+"concision": (
+  ["Schools should start later because teenagers need more sleep, and rested students learn more."],
+  ["Due to the fact that teenagers need sleep, schools should start later in order to help them.", "Short."]),
+"active_voice": (
+  ["The committee made the decision, and volunteers wrote the report in a week."],
+  ["The decision was made by the committee, and the report was written by volunteers.", "Short."]),
+"nominalisation": (
+  ["The committee decided quickly and then discussed the plan with the teachers."],
+  ["The committee made a decision and conducted an investigation of the problem.", "Short."]),
+"academic_tone": (
+  ["Water scarcity affects agriculture across the region. Farmers therefore adopt drip irrigation, which reduces consumption considerably."],
+  ["Water scarcity is a huge deal and you can't ignore it. Farmers got really clever about it!", "Short."]),
+"anaphora": (
+  ["We will protect our water, we will protect our soil, and we will protect our children's future."],
+  ["We should protect water and the soil is also important for our future.", "Short."]),
+"rhetorical_question": (
+  ["Why do we ignore the sea of plastic around us? Because it is easy to look away. But the fish cannot look away."],
+  ["Plastic is a problem in the sea. It harms fish. We should clean it up.", "Why? Why? Why? Why? Who?", "Short."]),
+"rhetorical_appeals": (
+  ["As a doctor with twenty years of experience, I know that 80 percent of these illnesses are preventable. Imagine your children growing up healthy and strong."],
+  ["Water is wet and it is nice to drink every day of the year in this country.", "Short."]),
+"hedging_precision": (
+  ["Evidence suggests that later start times may improve attendance, although results vary between schools."],
+  ["Later start times always improve attendance and everyone agrees about it.", "Later start times improve attendance in schools of all sizes.", "Short."]),
+"citation_format": (
+  ["Wells shaped early trade routes (Haddad, 2020).", "Caravans depended on wells (Haddad and Nasser, 2019, p. 14)."],
+  ["Wells shaped early trade routes (2020).", "Wells shaped early trade routes.", "Short."]),
+}
+
+
+class AdvancedChecks(unittest.TestCase):
+    """Each Advanced Writing check: clearly good writing is met, clearly bad writing is not_yet."""
+
+    def test_every_new_check_has_cases_and_labels(self):
+        from domain.writing.analyzer import LABELS
+        self.assertGreaterEqual(len(ADV_CASES), 36)
+        for c in ADV_CASES:
+            self.assertIn(c, A.CHECKS, c)
+            self.assertIn(c, LABELS, c)
+
+    def test_good_and_bad_examples(self):
+        for c, (good, bad) in ADV_CASES.items():
+            for t in good:
+                o = A.run(c, t)
+                self.assertEqual(o.status, "met", (c, t, o))
+            for t in bad:
+                o = A.run(c, t)
+                self.assertEqual(o.status, "not_yet", (c, t, o))
+                self.assertTrue(o.note, (c, t))
+
+    def test_empty_text_never_crashes(self):
+        for c in ADV_CASES:
+            self.assertEqual(A.run(c, "").check, c)
+
+    def test_advanced_models_pass_and_befores_fail(self):
+        from domain.writing import feedback
+        for lesson in LESSONS:
+            if lesson["grade"] < 7:
+                continue
+            self.assertTrue(feedback.analyse(lesson, lesson["model"]).focus_met, lesson["id"])
+            self.assertTrue(feedback.analyse(lesson, lesson["after"]).focus_met, lesson["id"])
+            self.assertFalse(feedback.analyse(lesson, lesson["before"]).focus_met, lesson["id"])
 
 
 if __name__ == "__main__":

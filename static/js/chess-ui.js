@@ -1,16 +1,15 @@
-/* Chess board UI for games and puzzles. Uses ILPChess (chess-engine.js) for all rules
-   and ILPCoach (chess-coach.js) for explanations. The coach and bot commentary appear
-   in a non-interactive side feed (Charter §14). Heavy thinking runs in a Web Worker
-   (chess-worker.js) with a synchronous fallback, so the page stays responsive.
-   No inline styles (CSP): highlights are CSS classes, arrows are SVG attributes. */
+/* Chess pages: games against the opponent roster, and puzzles. Uses ILPChess
+   (chess-engine.js) for all rules, ILPBoard (chess-board.js) for the animated
+   board, ILPOpponents (chess-opponents.js) for characters and replay helpers, and
+   ILPCoach (chess-coach.js) for explanations. Coach and opponent remarks appear in
+   a non-interactive side panel (Charter §14). Thinking runs in a Web Worker
+   (chess-play-worker.js) with fallbacks, so the page stays responsive.
+   No inline styles (CSP): highlights are CSS classes, positions use the CSSOM. */
 (function () {
   "use strict";
-  var C = window.ILPChess, K = window.ILPCoach;
-  if (!C) return;
-  var GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
-  var VS = "︎"; // text presentation (avoid emoji pawns on some phones)
-  var FILES = "abcdefgh";
-  var SVGNS = "http://www.w3.org/2000/svg";
+  var C = window.ILPChess, K = window.ILPCoach, B = window.ILPBoard, O = window.ILPOpponents;
+  if (!C || !B) return;
+  var Sound = B.Sound;
 
   function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
   function post(url, body) {
@@ -18,29 +17,41 @@
                         body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   }
   function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function store(key, val) {
+    try { if (val === undefined) return window.localStorage.getItem(key); window.localStorage.setItem(key, val); } catch (e) { /* not remembered */ }
+    return null;
+  }
 
   // ------------------------------------------------------------ engine bridge
-  // Runs engine commands in a worker; falls back to the main thread if workers are
-  // unavailable, fail to load, error, or exceed their time budget.
-  function Bridge(url) {
-    this.seq = 0; this.pending = {}; this.w = null;
-    if (url && window.Worker) {
-      try {
-        this.w = new Worker(url);
-        var self = this;
-        this.w.onmessage = function (e) {
-          var d = e.data, p = self.pending[d.id];
-          if (!p) return;
-          delete self.pending[d.id]; clearTimeout(p.timer);
-          if (d.ok) p.resolve(d.result); else p.resolve(self.local(p.msg));
-        };
-        this.w.onerror = function () { self.fail(); };
-      } catch (e) { this.w = null; }
-    }
+  // Runs engine commands in a worker. If the worker can't load, errors or exceeds its
+  // time budget, it tries the fallback worker, then the main thread.
+  function Bridge(url, fallbackUrl) {
+    this.seq = 0; this.pending = {}; this.w = null; this.fallbackUrl = fallbackUrl;
+    this.start(url);
   }
+  Bridge.prototype.start = function (url) {
+    if (!url || !window.Worker) return;
+    var self = this;
+    try {
+      this.w = new Worker(url);
+      this.w.onmessage = function (e) {
+        var d = e.data, p = self.pending[d.id];
+        if (!p) return;
+        delete self.pending[d.id]; clearTimeout(p.timer);
+        if (d.ok) p.resolve(d.result);
+        else { var r; try { r = self.local(p.msg); } catch (err) { r = null; } p.resolve(r); }
+      };
+      this.w.onerror = function () { self.fail(); };
+    } catch (e) { this.w = null; }
+  };
   Bridge.prototype.local = function (msg) {
     var g = new C.Game(msg.fen || C.START);
     (msg.moves || []).forEach(function (u) { g.move(u); });
+    if (msg.cmd === "opp" && O) { var opp = O.byId(msg.opp); return opp ? O.chooseMove(C, g, opp) : null; }
+    if (msg.cmd === "eval") {
+      var res = C.analyse(g, { depth: 2, ms: 150 }), s = res.moves.length ? res.moves[0].score : 0;
+      return { cp: (g.turn === "w" ? 1 : -1) * s, mate: 0 };
+    }
     if (msg.cmd === "bot") {
       var bot = C.BOTS.find(function (b) { return b.id === msg.bot; }) || C.BOTS[0];
       var m = C.chooseBotMove(g, bot); return m ? m.uci : null;
@@ -55,8 +66,11 @@
     this.w = null;
     var pend = this.pending, self = this;
     this.pending = {};
+    var next = this.fallbackUrl; this.fallbackUrl = null;
+    if (next) this.start(next);
     Object.keys(pend).forEach(function (id) {
       clearTimeout(pend[id].timer);
+      if (self.w) { self.run(pend[id].msg, pend[id].ms).then(pend[id].resolve); return; }
       var r; try { r = self.local(pend[id].msg); } catch (e) { r = null; }
       pend[id].resolve(r);
     });
@@ -70,117 +84,9 @@
       }
       var id = ++self.seq;
       msg.id = id;
-      self.pending[id] = { resolve: resolve, msg: msg, timer: setTimeout(function () { self.fail(); }, timeoutMs || 8000) };
+      self.pending[id] = { resolve: resolve, msg: msg, ms: timeoutMs, timer: setTimeout(function () { self.fail(); }, timeoutMs || 8000) };
       self.w.postMessage(msg);
     });
-  };
-
-  // -------------------------------------------------------------------- board
-  function Board(el, game, opts) {
-    this.el = el; this.game = game; this.opts = opts || {};
-    this.flipped = false; this.sel = null; this.last = null; this.marks = {}; this.arrows = []; this.enabled = true;
-    this.uid = "b" + Math.random().toString(36).slice(2, 8);
-    var self = this;
-    el.addEventListener("click", function (e) { var b = e.target.closest(".sq"); if (b) self.click(b.getAttribute("data-sq")); });
-    el.addEventListener("keydown", function (e) {
-      var b = e.target.closest(".sq"); if (!b) return;
-      var s = b.getAttribute("data-sq"), f = FILES.indexOf(s[0]), r = parseInt(s[1], 10);
-      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-      if (!d) return;
-      e.preventDefault();
-      if (self.flipped) d = [-d[0], -d[1]];
-      var nf = Math.min(7, Math.max(0, f + d[0])), nr = Math.min(8, Math.max(1, r + d[1]));
-      var t = el.querySelector('[data-sq="' + FILES[nf] + nr + '"]'); if (t) t.focus();
-    });
-    this.render();
-  }
-  Board.prototype.center = function (s) {
-    var f = FILES.indexOf(s[0]), r = parseInt(s[1], 10);
-    var col = this.flipped ? 7 - f : f, row = this.flipped ? r - 1 : 8 - r;
-    return [col + 0.5, row + 0.5];
-  };
-  Board.prototype.drawArrows = function () {
-    if (!this.arrows.length) return;
-    var svg = document.createElementNS(SVGNS, "svg");
-    svg.setAttribute("class", "board-arrows"); svg.setAttribute("viewBox", "0 0 8 8"); svg.setAttribute("aria-hidden", "true");
-    var defs = document.createElementNS(SVGNS, "defs"), self = this;
-    ["good", "danger"].forEach(function (k) {
-      var mk = document.createElementNS(SVGNS, "marker");
-      mk.setAttribute("id", self.uid + "-" + k); mk.setAttribute("viewBox", "0 0 10 10"); mk.setAttribute("refX", "5"); mk.setAttribute("refY", "5");
-      mk.setAttribute("markerWidth", "3"); mk.setAttribute("markerHeight", "3"); mk.setAttribute("orient", "auto-start-reverse");
-      var path = document.createElementNS(SVGNS, "path");
-      path.setAttribute("d", "M0,0 L10,5 L0,10 z"); path.setAttribute("class", "arrow-head arrow-" + k);
-      mk.appendChild(path); defs.appendChild(mk);
-    });
-    svg.appendChild(defs);
-    this.arrows.forEach(function (a) {
-      var p = self.center(a.from), q = self.center(a.to);
-      var dx = q[0] - p[0], dy = q[1] - p[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
-      var line = document.createElementNS(SVGNS, "line");
-      line.setAttribute("x1", p[0].toFixed(2)); line.setAttribute("y1", p[1].toFixed(2));
-      line.setAttribute("x2", (q[0] - dx / len * 0.3).toFixed(2)); line.setAttribute("y2", (q[1] - dy / len * 0.3).toFixed(2));
-      line.setAttribute("class", "arrow arrow-" + (a.kind || "good"));
-      line.setAttribute("marker-end", "url(#" + self.uid + "-" + (a.kind || "good") + ")");
-      svg.appendChild(line);
-    });
-    this.el.appendChild(svg);
-  };
-  Board.prototype.render = function () {
-    var g = this.game, html = "", checkSq = null;
-    if (g.inCheck()) {
-      for (var i = 0; i < 64; i++) { var s = FILES[i % 8] + (8 - Math.floor(i / 8)); var p = g.get(s); if (p && p.toLowerCase() === "k" && (p === "K") === (g.turn === "w")) checkSq = s; }
-    }
-    var targets = {};
-    if (this.sel) g.moves({ square: this.sel, verbose: false }).forEach(function (m) { targets[C.name(m.to)] = true; });
-    for (var row = 0; row < 8; row++) {
-      for (var col = 0; col < 8; col++) {
-        var r = this.flipped ? row + 1 : 8 - row, f = this.flipped ? 7 - col : col;
-        var sq = FILES[f] + r, piece = g.get(sq);
-        var cls = ["sq", (f + r) % 2 === 0 ? "dark" : "light"];
-        if (sq === this.sel) cls.push("sel");
-        if (this.last && (sq === this.last.from || sq === this.last.to)) cls.push("last");
-        if (targets[sq]) cls.push("target");
-        if (sq === checkSq) cls.push("check");
-        if (this.marks[sq]) cls.push(this.marks[sq]);
-        var label = sq + (piece ? " " + (piece === piece.toUpperCase() ? "white " : "black ") + C.NAMES[piece.toLowerCase()] : " empty");
-        var inner = piece ? '<span class="' + (piece === piece.toUpperCase() ? "pc-w" : "pc-b") + '" aria-hidden="true">' + GLYPH[piece.toLowerCase()] + VS + "</span>" : "";
-        if (col === 0) inner += '<span class="coord" aria-hidden="true">' + r + "</span>";
-        if (row === 7) inner += '<span class="coord coord-file" aria-hidden="true">' + FILES[f] + "</span>";
-        html += '<button type="button" class="' + cls.join(" ") + '" data-sq="' + sq + '" aria-label="' + label + '">' + inner + "</button>";
-      }
-    }
-    this.el.innerHTML = html;
-    this.drawArrows();
-  };
-  Board.prototype.clearCoach = function () { this.marks = {}; this.arrows = []; };
-  Board.prototype.click = function (sq) {
-    if (!this.enabled) return;
-    var g = this.game, piece = g.get(sq);
-    var mine = piece && ((piece === piece.toUpperCase()) === (g.turn === "w")) && (!this.opts.side || this.opts.side === g.turn);
-    if (this.sel) {
-      var cand = g.moves({ square: this.sel, verbose: false }).filter(function (m) { return C.name(m.to) === sq; });
-      if (cand.length) {
-        var self = this, from = this.sel;
-        this.sel = null;
-        if (cand.length > 1) return this.promote(function (pr) { self.opts.onMove({ from: from, to: sq, promotion: pr }); });
-        return this.opts.onMove({ from: from, to: sq });
-      }
-    }
-    this.sel = mine ? sq : null;
-    this.render();
-    var b = this.el.querySelector('[data-sq="' + sq + '"]'); if (b) b.focus();
-  };
-  Board.prototype.promote = function (cb) {
-    var box = document.querySelector("[data-promo]"), row = box.querySelector(".row");
-    row.innerHTML = "";
-    ["q", "r", "b", "n"].forEach(function (p) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "btn"; b.textContent = GLYPH[p] + VS + " " + C.NAMES[p];
-      b.addEventListener("click", function () { box.hidden = true; cb(p); });
-      row.appendChild(b);
-    });
-    box.hidden = false;
-    this.render();
   };
 
   function Feed(el) { this.el = el; }
@@ -199,54 +105,215 @@
     if (note.arrow) board.arrows = [{ from: note.arrow.from, to: note.arrow.to, kind: "good" }];
   }
 
+  function soundToggle(btn) {
+    if (!btn) return;
+    function show() {
+      btn.setAttribute("aria-pressed", Sound.on ? "true" : "false");
+      btn.textContent = Sound.on ? "🔊 Sound on" : "🔇 Sound off";
+    }
+    show();
+    btn.addEventListener("click", function () { Sound.set(!Sound.on); show(); if (Sound.on) Sound.play("soft"); });
+  }
+
   // ------------------------------------------------------------------ games
   var playBox = document.querySelector("[data-chess-play]");
-  if (playBox) {
-    var mode = playBox.getAttribute("data-mode");
-    var coachOn = mode !== "assessment" && playBox.getAttribute("data-coach") === "1" && !!K;
-    var bridge = new Bridge(playBox.getAttribute("data-worker-url"));
-    var feed = new Feed(playBox.querySelector("[data-feed]"));
-    var movesEl = playBox.querySelector("[data-moves]");
-    var retryBox = playBox.querySelector("[data-retry]");
-    var reviewBox = playBox.querySelector("[data-review]");
-    var game = new C.Game(), bot = C.BOTS[0], side = "w", board = null, over = false, mistakes = 0, takebacks = 0;
-    var epoch = 0, busy = false, paused = false, commentator = K ? new K.Commentator({ gap: 2 }) : null;
-    var gameId = null, saveBody = null;
-    var botsEl = playBox.querySelector("[data-bots]");
-    C.BOTS.forEach(function (b, i) {
-      var el = document.createElement("button");
-      el.type = "button"; el.className = "bot" + (i === 0 ? " on" : "");
-      el.innerHTML = '<div class="av"></div><strong></strong><div class="small"></div><div class="small muted"></div>';
-      el.querySelector(".av").textContent = b.avatar;
-      el.querySelector("strong").textContent = b.name; el.querySelector(".small").textContent = b.blurb;
-      el.querySelector(".muted").textContent = "Level " + b.level;
-      el.addEventListener("click", function () { bot = b; botsEl.querySelectorAll(".bot").forEach(function (x) { x.classList.remove("on"); }); el.classList.add("on"); });
-      botsEl.appendChild(el);
-    });
-    function quip(kind) { var q = bot.quips[kind]; if (q && q.length) feed.add(bot.avatar + " " + pick(q), "bot"); }
+  if (playBox && O && O.byId(playBox.getAttribute("data-opponent") || "")) initPlay(playBox);
+
+  function initPlay(box) {
+    var opp = O.byId(box.getAttribute("data-opponent"));
+    var mode = box.getAttribute("data-mode");
+    var coachOn = mode !== "assessment" && box.getAttribute("data-coach") === "1" && !!K;
+    var side = box.getAttribute("data-color") === "b" ? "b" : "w", botSide = side === "w" ? "b" : "w";
+    var bridge = new Bridge(box.getAttribute("data-play-worker-url"), box.getAttribute("data-worker-url"));
+    var q = function (sel) { return box.querySelector(sel); };
+    var feed = new Feed(q("[data-feed]"));
+    var movesEl = q("[data-moves]"), retryBox = q("[data-retry]"), reviewBox = q("[data-review]");
+    var bubble = q("[data-bubble]"), thinkingEl = q("[data-thinking]"), resultBox = q("[data-result]");
+    var replayBar = q("[data-replay]"), boardCol = q(".board-col");
+    var game = new C.Game(), over = false, mistakes = 0, takebacks = 0, epoch = 0, busy = false, paused = false;
+    var commentator = K ? new K.Commentator({ gap: 2 }) : null;
+    var gameId = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), saveBody = null;
+    var viewPly = null, lastQuip = -99, lastOffer = -99;
+    var board = new B.Board(q("[data-board]"), game, { side: side, onMove: learnerMove });
+    board.flipped = side === "b";
+    board.render(true);
+
     function ucis() { return game.history.map(function (u) { return u.uci; }); }
-    function renderMoves() {
-      movesEl.innerHTML = "";
-      var h = game.history;
-      for (var i = 0; i < h.length; i += 2) {
-        var li = document.createElement("li");
-        li.textContent = h[i].san + (h[i + 1] ? "  " + h[i + 1].san : "");
-        movesEl.appendChild(li);
-      }
+    function sans() { return game.history.map(function (u) { return u.san; }); }
+    function live() { return viewPly === null; }
+    function canMove() { return !over && !busy && !paused && live() && game.turn === side; }
+
+    // Opponent remarks: short, in the speech bubble, and not after every move.
+    function say(kind, chance) {
+      var lines = opp.quips[kind];
+      if (!lines || !lines.length) return;
+      var ply = game.history.length;
+      if (chance !== undefined && (ply - lastQuip < 4 || Math.random() > chance)) return;
+      lastQuip = ply;
+      bubble.textContent = pick(lines);
+      bubble.classList.remove("pop"); void bubble.offsetWidth; bubble.classList.add("pop");
     }
+    function thinking(on) { if (thinkingEl) thinkingEl.hidden = !on; box.classList.toggle("bot-thinking", on); }
+
+    // ----------------------------------------------------------- side panel
+    function renderMoves() {
+      var rows = O.moveRows(sans(), "w"), cur = live() ? game.history.length : viewPly;
+      movesEl.innerHTML = "";
+      rows.forEach(function (row) {
+        var li = document.createElement("li");
+        var no = document.createElement("span"); no.className = "mv-no"; no.textContent = row.no + "."; li.appendChild(no);
+        [row.white, row.black].forEach(function (c) {
+          if (!c) { var gap = document.createElement("span"); gap.className = "mv-gap"; li.appendChild(gap); return; }
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "mv" + (c.ply === cur ? " cur" : ""); b.textContent = c.san;
+          b.setAttribute("data-ply", c.ply);
+          b.setAttribute("aria-label", "Show the position after move " + row.no + (c === row.black ? " for Black" : " for White") + ": " + c.san);
+          li.appendChild(b);
+        });
+        movesEl.appendChild(li);
+      });
+      var curEl = movesEl.querySelector(".mv.cur");
+      if (live()) movesEl.scrollTop = movesEl.scrollHeight;
+      else if (curEl && curEl.scrollIntoView) curEl.scrollIntoView({ block: "nearest" });
+    }
+    function renderMaterial() {
+      var ms = O.materialSummary(board.game);
+      [["me", side], ["opp", botSide]].forEach(function (pair) {
+        var el = q('[data-caps="' + pair[0] + '"]'), c = pair[1];
+        if (!el) return;
+        var taken = ms.capturedBy[c], html = "";
+        taken.forEach(function (t) { html += '<span class="cap-pc">' + B.pieceSvg(c === "w" ? t : t.toUpperCase()) + "</span>"; });
+        var lead = c === "w" ? ms.diff : -ms.diff;
+        el.innerHTML = html + (lead > 0 ? '<span class="cap-diff">+' + lead + "</span>" : "");
+        el.setAttribute("aria-label", taken.length ? "Captured: " + taken.map(function (t) { return C.NAMES[t]; }).join(", ") + (lead > 0 ? ", ahead by " + lead : "") : "No captures yet");
+      });
+    }
+
+    // Read-only replay of earlier positions (clicking a move, or the arrows).
+    function showPly(ply) {
+      var n = game.history.length;
+      if (ply === null || ply >= n) { goLive(); return; }
+      ply = Math.max(0, ply);
+      var u = ucis(), pos = O.positionAt(C, u, ply);
+      if (!pos) return;
+      viewPly = ply;
+      board.game = pos; board.sel = null; board.clearCoach();
+      board.last = ply > 0 ? { from: u[ply - 1].slice(0, 2), to: u[ply - 1].slice(2, 4) } : null;
+      board.enabled = false; board.render();
+      replayBar.hidden = false;
+      replayBar.querySelector("[data-replay-text]").textContent = ply === 0 ? "Looking at the starting position." :
+        "Looking at move " + Math.ceil(ply / 2) + (ply % 2 ? "" : " (Black)") + ": " + game.history[ply - 1].san + ".";
+      renderMoves(); renderMaterial();
+    }
+    function goLive() {
+      viewPly = null;
+      board.game = game; board.sel = null;
+      var h = game.history[game.history.length - 1];
+      board.last = h ? { from: h.uci.slice(0, 2), to: h.uci.slice(2, 4) } : null;
+      board.enabled = canMove(); board.render();
+      replayBar.hidden = true;
+      renderMoves(); renderMaterial();
+    }
+    movesEl.addEventListener("click", function (e) {
+      var b = e.target.closest(".mv"); if (b) showPly(parseInt(b.getAttribute("data-ply"), 10));
+    });
+    box.querySelectorAll("[data-nav]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var n = game.history.length, cur = live() ? n : viewPly, k = b.getAttribute("data-nav");
+        showPly(k === "first" ? 0 : k === "prev" ? cur - 1 : k === "next" ? cur + 1 : null);
+      });
+    });
+    var liveBtn = q("[data-live]");
+    if (liveBtn) liveBtn.addEventListener("click", goLive);
+    document.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest(".board, input, select, textarea, .promo-pick")) return;
+      var n = game.history.length, cur = live() ? n : viewPly;
+      if (e.key === "ArrowLeft" && cur > 0) { showPly(cur - 1); e.preventDefault(); }
+      else if (e.key === "ArrowRight" && !live()) { showPly(cur + 1); e.preventDefault(); }
+    });
+
+    // ---------------------------------------------------------------- clocks
+    // Off by default (children play untimed). When on: simple countdown, no increment.
+    var clockMin = parseInt(box.getAttribute("data-clock") || "0", 10) || 0;
+    var times = { w: clockMin * 60000, b: clockMin * 60000 }, tickAt = 0, ticker = null;
+    var clockEls = { me: q("[data-clock-me]"), opp: q("[data-clock-opp]") };
+    function fmt(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+    function drawClocks() {
+      if (!clockMin) return;
+      [["me", side], ["opp", botSide]].forEach(function (p) {
+        var el = clockEls[p[0]]; if (!el) return;
+        el.hidden = false; el.textContent = fmt(times[p[1]]);
+        el.classList.toggle("running", !over && game.turn === p[1]);
+        el.classList.toggle("low", times[p[1]] < 30000);
+      });
+    }
+    function tick() {
+      var now = Date.now(), dt = now - tickAt; tickAt = now;
+      if (over || paused || !game.history.length) return; // clocks start after the first move
+      times[game.turn] -= dt;
+      if (times[game.turn] <= 0) {
+        times[game.turn] = 0; drawClocks();
+        var loser = game.turn;
+        if (game.history.length) { epoch++; finish({ result: loser === "w" ? "0-1" : "1-0", reason: "time" }); }
+        return;
+      }
+      drawClocks();
+    }
+    if (clockMin) { tickAt = Date.now(); ticker = setInterval(tick, 250); drawClocks(); }
+
+    // ------------------------------------------------------------ eval bar
+    var evalBar = q("[data-evalbar]"), evalFill = q("[data-eval-fill]"), evalBtn = q("[data-eval-toggle]");
+    var evalOn = !!evalBar && mode !== "assessment" && store("ilp.chess.evalbar") === "on";
+    function showEval(r) {
+      if (!evalOn || !r) return;
+      var cp = Math.max(-2000, Math.min(2000, r.cp)), white = 50 + 50 * (2 / (1 + Math.exp(-cp / 300)) - 1);
+      evalFill.style.height = white.toFixed(1) + "%";
+      var txt = r.mate ? "Mate in " + Math.abs(r.mate) + " for " + (r.mate > 0 ? "White" : "Black") :
+                (Math.abs(cp) < 30 ? "About equal" : (cp > 0 ? "White" : "Black") + " is better by about " + (Math.abs(cp) / 100).toFixed(1));
+      evalBar.setAttribute("title", txt); evalBar.setAttribute("aria-label", "Evaluation: " + txt);
+    }
+    function refreshEval() {
+      if (!evalOn) return;
+      var my = epoch;
+      bridge.run({ cmd: "eval", moves: ucis() }, 5000).then(function (r) { if (my === epoch) showEval(r); });
+    }
+    function setEval(on) {
+      evalOn = on && !!evalBar;
+      if (evalBar) { evalBar.hidden = !evalOn; evalBar.classList.toggle("flip", board.flipped); }
+      if (evalBtn) { evalBtn.setAttribute("aria-pressed", evalOn ? "true" : "false"); evalBtn.textContent = evalOn ? "📊 Hide eval bar" : "📊 Eval bar"; }
+      if (evalOn) refreshEval();
+    }
+    if (evalBtn) evalBtn.addEventListener("click", function () { setEval(!evalOn); store("ilp.chess.evalbar", evalOn ? "on" : "off"); });
+    setEval(evalOn);
+
+    // ----------------------------------------------------------- game flow
     function showRetry(on) { if (retryBox) retryBox.hidden = !on; paused = on; }
 
     function finish(st, resigned) {
-      over = true; board.enabled = false; busy = false; showRetry(false);
+      over = true; board.enabled = false; busy = false; showRetry(false); thinking(false);
+      if (ticker) { clearInterval(ticker); ticker = null; drawClocks(); }
       var result = resigned ? (side === "w" ? "0-1" : "1-0") : st.result;
       var reason = resigned ? "resignation" : st.reason;
       var youWin = (result === "1-0" && side === "w") || (result === "0-1" && side === "b");
+      var draw = result === "1/2-1/2";
+      Sound.play("end");
       feed.add("Game over: " + result + " (" + reason + ")", "info");
-      quip(result === "1/2-1/2" ? "draw" : youWin ? "lose" : "win");
-      saveBody = { id: gameId, bot: bot.id, mode: mode, coached: coachOn, color: side, result: result, reason: reason,
-                   moves: game.history.map(function (u) { return u.san; }), mistakes: mistakes, takebacks: takebacks };
-      post(playBox.getAttribute("data-save-url"), saveBody)
-        .then(function () { feed.add("Game saved to your record.", "info"); })
+      say(draw ? "draw" : youWin ? "lose" : "win");
+      if (!live()) goLive();
+      if (resultBox) {
+        resultBox.hidden = false;
+        resultBox.classList.toggle("won", youWin);
+        q("[data-result-title]").textContent = draw ? "It's a draw!" : youWin ? "You won!" : opp.name + " won this time";
+        q("[data-result-line]").textContent = "“" + bubble.textContent + "” (" + reason + ")";
+      }
+      saveBody = { id: gameId, bot: opp.id, mode: mode, coached: coachOn, color: side, result: result, reason: reason,
+                   moves: sans(), mistakes: mistakes, takebacks: takebacks };
+      post(box.getAttribute("data-save-url"), saveBody)
+        .then(function (r) {
+          feed.add("Game saved to your record.", "info");
+          var un = q("[data-unlock]");
+          if (r && r.unlocked && un) { un.hidden = false; un.textContent = "New opponent unlocked: " + r.unlocked.name + " (Level " + r.unlocked.level + ")!"; }
+        })
         .catch(function () { feed.add("Couldn't save the game (connection problem). Your play still counts as practice.", "warning"); })
         .then(function () { if (K && game.history.length >= 2) runReview(epoch); });
     }
@@ -256,9 +323,9 @@
       if (!reviewBox) return;
       reviewBox.hidden = false;
       var list = reviewBox.querySelector("[data-review-list]"), status = reviewBox.querySelector("[data-review-status]");
+      var backBtn = reviewBox.querySelector("[data-review-back]");
       list.innerHTML = ""; status.textContent = "Looking back at your game…";
-      var finalGame = game, moves = ucis();
-      bridge.run({ cmd: "review", moves: moves, color: side, opts: { depth: 3, ms: 250, totalMs: 15000 } }, 40000).then(function (rv) {
+      bridge.run({ cmd: "review", moves: ucis(), color: side, opts: { depth: 3, ms: 250, totalMs: 15000 } }, 40000).then(function (rv) {
         if (myEpoch !== epoch) return;
         if (!rv) { status.textContent = "The review isn't available right now."; return; }
         status.textContent = rv.moments.length ? "Key moments:" : "No big mistakes found. Well played!";
@@ -273,57 +340,60 @@
           btn.type = "button"; btn.className = "btn small"; btn.textContent = "Show on board";
           btn.addEventListener("click", function () {
             var pos = new C.Game(mo.fen);
+            viewPly = -1; replayBar.hidden = true;
             board.game = pos; board.last = null; board.enabled = false;
             var played = pos.findMove(mo.san);
             markNote(board, mo);
             if (played) board.arrows.push({ from: played.from, to: played.to, kind: "danger" });
             if (mo.cls !== "blunder" && mo.cls !== "mistake" && played) board.arrows = [{ from: played.from, to: played.to, kind: "good" }];
-            board.render();
+            board.render(); renderMaterial();
             backBtn.hidden = false;
           });
           li.appendChild(document.createTextNode(" "));
           li.appendChild(btn);
           list.appendChild(li);
         });
-        var backBtn = reviewBox.querySelector("[data-review-back]");
-        backBtn.onclick = function () { board.game = finalGame; board.clearCoach(); board.render(); backBtn.hidden = true; };
+        backBtn.onclick = function () { board.clearCoach(); goLive(); backBtn.hidden = true; };
         // Record recurring error types on the server (idempotent, same game id).
         if (rv.errors.length && saveBody) {
-          post(playBox.getAttribute("data-save-url"), Object.assign({}, saveBody, { errors: rv.errors.slice(0, 60) })).catch(function () { /* best effort */ });
+          post(box.getAttribute("data-save-url"), Object.assign({}, saveBody, { errors: rv.errors.slice(0, 60) })).catch(function () { /* best effort */ });
         }
       });
     }
 
     function afterMove(m, byLearner) {
-      board.last = { from: m.from, to: m.to };
-      board.render(); renderMoves();
+      Sound.play(Sound.forMove(m, game));
+      if (live()) { board.last = { from: m.from, to: m.to }; board.render(); }
+      renderMoves(); renderMaterial(); drawClocks();
       var st = game.status();
-      if (m.captured) quip(byLearner ? "lose_piece" : "capture");
       if (st.over) { finish(st); return true; }
-      if (st.check && !byLearner) quip("check");
+      if (m.captured) say(byLearner ? "lose_piece" : "capture", 0.45);
+      if (st.check && !byLearner) say("check", 0.8);
       return false;
     }
 
     function botTurn() {
       if (over || game.turn === side) return;
-      var myEpoch = epoch, t0 = Date.now();
-      busy = true; board.enabled = false;
-      bridge.run({ cmd: "bot", moves: ucis(), bot: bot.id }, (bot.ms || 1000) * 3 + 4000).then(function (uci) {
+      var myEpoch = epoch, t0 = Date.now(), s = opp.strength;
+      busy = true; board.enabled = false; thinking(true);
+      if (game.history.length > 6) say("think", 0.12);
+      bridge.run({ cmd: "opp", moves: ucis(), opp: opp.id }, s.ms * 3 + 4000).then(function (r) {
         if (myEpoch !== epoch || over) return;
+        // A short, natural pause (book moves are instant).
         setTimeout(function () {
           if (myEpoch !== epoch || over) return;
-          var made = uci ? game.move(uci) : null;
-          if (!made) { var m = C.chooseBotMove(game, bot); made = m ? game.move(m.uci) : null; } // never trust, always validate
-          busy = false;
+          var made = r && r.uci ? game.move(r.uci) : null;
+          if (!made) { var m = O.chooseMove(C, game, opp); made = m ? game.move(m.uci) : null; } // never trust, always validate
+          busy = false; thinking(false);
           if (!made) return;
-          board.clearCoach();
-          if (!afterMove(made, false)) board.enabled = true;
-        }, Math.max(0, 350 - (Date.now() - t0)));
+          if (live()) board.clearCoach();
+          if (!afterMove(made, false)) { board.enabled = canMove(); if (live()) board.render(); refreshEval(); }
+        }, Math.max(0, 450 + Math.random() * 250 - (Date.now() - t0)));
       });
     }
 
     function learnerMove(mv) {
-      if (over || busy || paused || game.turn !== side) return;
+      if (!canMove()) { board.render(); return; }
       var made = game.move(mv);
       if (!made) { board.render(); return; }
       board.clearCoach();
@@ -338,8 +408,7 @@
         var note = as ? commentator.next(as) : null;
         if (note) {
           feed.add("🧑‍🏫 " + note.text, note.kind);
-          markNote(board, note);
-          board.render();
+          if (live()) { markNote(board, note); board.render(); }
           if (as.cls === "blunder" || as.cls === "mistake") mistakes++;
           if (as.cls === "blunder") { showRetry(true); return; } // wait: take back or keep going
         }
@@ -348,37 +417,67 @@
     }
 
     function takeBack() {
-      if (!board || over || game.history.length === 0) return;
-      epoch++; busy = false; showRetry(false);
-      if (game.turn === side) { if (game.history.length < 2) return; game.undo(); game.undo(); }
-      else game.undo();
+      if (over || game.history.length === 0) return;
+      if (game.turn === side && game.history.length < 2) return;
+      epoch++; busy = false; thinking(false); showRetry(false);
+      if (game.turn === side) { game.undo(); game.undo(); } else game.undo();
       takebacks++;
-      board.game = game; board.last = null; board.clearCoach(); board.enabled = true; board.render(); renderMoves();
+      board.clearCoach();
+      goLive();
       feed.add("Move taken back. Have another think!", "idea");
+      refreshEval();
+      if (game.turn !== side) botTurn(); // e.g. Black took back to before the opponent's first move
     }
 
-    playBox.querySelector("[data-start]").addEventListener("click", function () {
-      side = playBox.querySelector("[data-color]").value;
-      playBox.querySelector("[data-setup]").hidden = true;
-      playBox.querySelector("[data-opponent]").textContent = bot.avatar + " " + bot.name;
-      epoch++;
-      game = new C.Game(); over = false; mistakes = 0; takebacks = 0; busy = false; showRetry(false);
-      if (commentator) commentator.reset();
-      gameId = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      board = new Board(playBox.querySelector("[data-board]"), game, { side: side, onMove: learnerMove });
-      board.flipped = side === "b"; board.render();
-      quip("start");
-      if (mode === "assessment") feed.add("Test game: the coach stays quiet. Show what you can do!", "info");
-      else if (coachOn) feed.add("🧑‍🏫 I'll speak up only at important moments.", "idea");
-      if (game.turn !== side) botTurn();
+    function offerDraw() {
+      if (over) return;
+      var n = game.history.length;
+      if (n < 2) { feed.add("Play a few moves first, then you can offer a draw.", "info"); return; }
+      if (n - lastOffer < 6) { feed.add("Let's play a few more moves before offering again.", "info"); return; }
+      lastOffer = n;
+      var e = game.evaluate(), botCp = game.turn === botSide ? e : -e;
+      if (botCp <= -150 || (n >= 20 && botCp <= 40)) {
+        epoch++; say("draw_yes");
+        finish({ result: "1/2-1/2", reason: "agreement" });
+      } else { say("draw_no"); feed.add(opp.name + " would like to keep playing.", "info"); }
+    }
+
+    // ------------------------------------------------------------- controls
+    var flipBtn = q("[data-flip]");
+    if (flipBtn) flipBtn.addEventListener("click", function () {
+      board.flipped = !board.flipped; board.render();
+      boardCol.classList.toggle("flipped", board.flipped !== (side === "b")); // your strip stays nearest your pieces
+      if (evalBar) evalBar.classList.toggle("flip", board.flipped);
     });
-    playBox.querySelector("[data-flip]").addEventListener("click", function () { if (board) { board.flipped = !board.flipped; board.render(); } });
-    var undo = playBox.querySelector("[data-undo]");
+    var undo = q("[data-undo]");
     if (undo && mode !== "assessment") undo.addEventListener("click", takeBack);
-    var retryUndo = playBox.querySelector("[data-retry-undo]"), retryGo = playBox.querySelector("[data-retry-go]");
+    var retryUndo = q("[data-retry-undo]"), retryGo = q("[data-retry-go]");
     if (retryUndo && mode !== "assessment") retryUndo.addEventListener("click", takeBack);
     if (retryGo) retryGo.addEventListener("click", function () { if (!paused) return; showRetry(false); board.clearCoach(); board.render(); botTurn(); });
-    playBox.querySelector("[data-resign]").addEventListener("click", function () { if (board && !over) { epoch++; finish(null, true); } });
+    var drawBtn = q("[data-draw]");
+    if (drawBtn) drawBtn.addEventListener("click", offerDraw);
+    // Resign asks twice, so a mis-tap doesn't end the game.
+    var resignBtn = q("[data-resign]"), resignTimer = null, resignText = resignBtn ? resignBtn.textContent : "";
+    if (resignBtn) resignBtn.addEventListener("click", function () {
+      if (over) return;
+      if (!resignBtn.classList.contains("confirm")) {
+        resignBtn.classList.add("confirm"); resignBtn.textContent = "Tap again to resign";
+        resignTimer = setTimeout(function () { resignBtn.classList.remove("confirm"); resignBtn.textContent = resignText; }, 3500);
+        return;
+      }
+      clearTimeout(resignTimer); resignBtn.classList.remove("confirm"); resignBtn.textContent = resignText;
+      epoch++; finish(null, true);
+    });
+    soundToggle(q("[data-sound]"));
+
+    // ---------------------------------------------------------------- start
+    if (commentator) commentator.reset();
+    bubble.textContent = opp.greeting;
+    renderMoves(); renderMaterial();
+    if (mode === "assessment") feed.add("Test game: the coach stays quiet. Show what you can do!", "info");
+    else if (coachOn) feed.add("🧑‍🏫 I'll speak up only at important moments.", "idea");
+    setTimeout(function () { if (!game.history.length) say("start"); }, 1800);
+    if (game.turn !== side) botTurn();
   }
 
   // ---------------------------------------------------------------- puzzles
@@ -387,6 +486,7 @@
     var data = JSON.parse(document.getElementById("puzzle-data").textContent);
     var pfeed = new Feed(puzBox.querySelector("[data-feed]"));
     var pgame, tries = 0, usedHint = false, done = false;
+    soundToggle(puzBox.querySelector("[data-sound]"));
     try { pgame = new C.Game(data.fen); } catch (e) { pgame = null; }
     if (!pgame || pgame.illegal) {
       pfeed.add("This puzzle position needs fixing by the content team. Please try another puzzle.", "warning");
@@ -394,18 +494,20 @@
       return;
     }
     var review = puzBox.getAttribute("data-review") === "1";
-    var pboard = new Board(puzBox.querySelector("[data-board]"), pgame, { side: pgame.turn, onMove: onMove });
-    pboard.flipped = pgame.turn === "b"; pboard.render();
+    var pboard = new B.Board(puzBox.querySelector("[data-board]"), pgame, { side: pgame.turn, onMove: onMove });
+    pboard.flipped = pgame.turn === "b"; pboard.render(true);
     function onMove(mv) {
       if (done) return;
       var made = pgame.move(mv);
       if (!made) { pboard.render(); return; }
-      pboard.last = { from: made.from, to: made.to }; pboard.render(); pboard.enabled = false;
+      Sound.play(Sound.forMove(made, pgame));
+      pboard.last = { from: made.from, to: made.to }; pboard.enabled = false; pboard.render();
       post(puzBox.getAttribute("data-check-url"), { move: made.uci, hint: usedHint, review: review, try: tries })
         .then(function (r) {
           tries++;
           if (r.correct) {
             pfeed.add("✅ " + made.san + ": correct! " + (r.explain || ""), "good");
+            Sound.play("end");
             done = true; puzBox.querySelector("[data-next]").hidden = false;
           } else if (r.final) {
             pfeed.add("The answer was " + r.solution.join(" or ") + ". " + (r.explain || ""), "idea");
@@ -415,7 +517,7 @@
             setTimeout(function () { pgame.undo(); pboard.last = null; pboard.enabled = true; pboard.render(); }, 700);
           }
         })
-        .catch(function () { pfeed.add("Connection problem: your answer wasn't checked. Please try again.", "warning"); pgame.undo(); pboard.enabled = true; pboard.render(); });
+        .catch(function () { pfeed.add("Connection problem: your answer wasn't checked. Please try again.", "warning"); pgame.undo(); pboard.last = null; pboard.enabled = true; pboard.render(); });
     }
     var hintBtn = puzBox.querySelector("[data-hint]");
     if (hintBtn) hintBtn.addEventListener("click", function () { if (!done && data.hint) { usedHint = true; pfeed.add("💡 " + data.hint, "idea"); } });

@@ -9,6 +9,15 @@ from functools import lru_cache
 
 ACADEMIES = ("math", "reading", "writing", "arabic", "chess")
 GRADES = (1, 2, 3, 4, 5, 6)
+# Writing also has an advanced track beyond Grade 6: Grades 7-12 and 13 = college.
+GRADES_BY_ACADEMY = {"writing": tuple(range(1, 14))}
+GRADE_NAMES = {13: "College"}
+
+
+def grade_name(academy, grade):
+    if academy == "chess":
+        return f"Stage {grade}"
+    return GRADE_NAMES.get(grade, f"Grade {grade}")
 CHESS_STAGES = {1: "Pawn", 2: "Knight", 3: "Bishop", 4: "Rook", 5: "Queen", 6: "King"}
 
 
@@ -161,7 +170,7 @@ def validate():
             if u["id"] in seen:
                 problems.append(f"{a}: duplicate unit {u['id']}")
             seen.add(u["id"])
-            if u["grade"] not in GRADES:
+            if u["grade"] not in GRADES_BY_ACADEMY.get(a, GRADES):
                 problems.append(f"{a}: {u['id']} has grade {u['grade']}")
             if not u["refs"]:
                 problems.append(f"{a}: {u['id']} is empty")

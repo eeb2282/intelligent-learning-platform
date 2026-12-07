@@ -97,7 +97,8 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**.
 | Grammar micro-skills drills | Implemented | 598 drills with mastery gate |
 | Authentic annotated K–12 samples, grade-12 exemplars | Missing | Not sourced (rights) |
 | Grading reliability vs reviewed samples | Missing | Calibration set being added; no human-rated reference set |
-| No grade equivalence; dimensions tracked separately | Implemented | Five dimensions (grammar & punctuation, vocabulary, sentence variety, imagery, organisation) as met / not yet / unsure with counts |
+| No grade equivalence; dimensions tracked separately | **Founder-approved deviation (v0.5)** | Dimensions still tracked separately. In addition, at the founder's request, pieces of 100+ words get an *estimated* writing level (Grade 3-4 to College) from six traits, plus readability formulas shown separately as text complexity. Labelled as an estimate everywhere; not validated against human-marked samples; never used for mastery. See `docs/DEVIATIONS.md` |
+| Writing beyond Grade 6 (founder goal: college level) | Implemented (v0.5) | Advanced track Grades 7-12 and College: 43 lessons (W37-W79), 420 drills, 36 new checks for sentence craft, paragraph development, essays, argument, style and sources; essays up to 6,000 characters; level-up and move-up-early continue to College |
 
 ## §13 Arabic
 | Requirement | Status | Evidence / gap |
@@ -113,7 +114,7 @@ Legend: **Implemented**, **Partial** (works, with stated gaps), **Missing**.
 ## §14 Chess
 | Requirement | Status | Evidence / gap |
 |---|---|---|
-| Legal full games, bots with personalities and levels | Implemented | Perft-verified rules, 4 bots |
+| Legal full games, bots with personalities and levels | Implemented | Perft-verified rules; 8 original opponents with portraits and personalities, unlocked in order (checked on the server); animated board with drag, move hints, sounds, move list, optional clocks |
 | Lessons, puzzles, tactics review | Implemented | 45 lessons, 180 engine-verified puzzles, six stages |
 | Coaching with grounded explanations in a non-interactive panel; off in assessment | Implemented | Engine-checked comments on important moves only (blunders, missed mates, good finds), arrow and danger-square highlights, take back and try again, post-game review of 3 key moments; off in assessment; coach tests verify every explanation against the rules engine |
 | Dependable engine (e.g. Stockfish) | Deviation | Original engine; Stockfish (GPL) pending licence review |

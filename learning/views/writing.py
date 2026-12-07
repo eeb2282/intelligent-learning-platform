@@ -6,12 +6,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.access import learner_required, learning_session_id
 from domain import writing
+from domain.writing import feedback as writing_feedback
+from domain.writing import level as wlevel
 from domain.writing import sentences as wsent
 
 from .. import services
 from ..models import Activity, WritingRevision, WritingSubmission
 
 MAX_REVISIONS = 5
+LEVEL_SLUG = "level-check"        # /writing/level-check/ (served through the lesson route; no lesson has this id)
+LEVEL_LESSON_ID = "LEVEL"         # WritingSubmission.lesson_id for level-check pieces
+LEVEL_MAX_CHARS = 6000
 
 
 def _lesson(lid):
@@ -53,6 +58,10 @@ def _record(sub, rev, learner, session):
 
 @learner_required
 def lesson(request, lid, mode="practice"):
+    if lid == LEVEL_SLUG:
+        if mode != "practice":
+            raise Http404
+        return level_check(request)
     learner = request.learner
     lesson = _lesson(lid)
     if mode not in ("practice", "independent"):
@@ -61,7 +70,7 @@ def lesson(request, lid, mode="practice"):
     count = WritingSubmission.objects.filter(learner=learner, lesson_id=lid, mode=mode).count()
     prompt = prompts[count % len(prompts)]
     if request.method == "POST":
-        text = request.POST.get("text", "").strip()[:1500]
+        text = request.POST.get("text", "").strip()[:writing_feedback.MAX_CHARS]
         if text:
             fb = writing.analyse(lesson, text, request.POST.get("prompt", prompt)[:300])
             with transaction.atomic():
@@ -81,13 +90,15 @@ def lesson(request, lid, mode="practice"):
 def submission(request, sid):
     learner = request.learner
     sub = get_object_or_404(WritingSubmission, pk=sid, learner=learner)
+    if sub.lesson_id == LEVEL_LESSON_ID:
+        return _level_result(request, sub)
     lesson = _lesson(sub.lesson_id)
     if request.method == "POST" and sub.mode == "practice":
         action = request.POST.get("action")
         if action == "hint" and sub.hints_used < len(lesson["hints"]):
             WritingSubmission.objects.filter(pk=sub.pk).update(hints_used=sub.hints_used + 1)
         elif action == "revise":
-            text = request.POST.get("text", "").strip()[:1500]
+            text = request.POST.get("text", "").strip()[:writing_feedback.MAX_CHARS]
             n = sub.revisions.count() + 1
             if text and n <= MAX_REVISIONS:
                 fb = writing.analyse(lesson, text, sub.prompt)
@@ -123,10 +134,63 @@ def _display_feedback(lesson, sub, revisions):
     if "sentences" not in fb:
         fresh = writing.analyse(lesson, latest.text, sub.prompt).__dict__
         fb.update({k: fresh[k] for k in _SENTENCE_LAYER})
+    if not fb.get("level"):
+        fb["level"] = wlevel.estimate(latest.text)  # drafts saved before the level estimate existed
     if len(revisions) >= 2 and not fb.get("comparison"):
         prev = revisions[-2]
         fb["comparison"] = wsent.compare(prev.text, latest.text, prev.focus_met, latest.focus_met)
     return fb
+
+
+# --- Writing level check (domain/writing/level.py): a longer piece, an estimate, never a test score ---------
+
+def _recent_checks(learner):
+    subs = (WritingSubmission.objects.filter(learner=learner, lesson_id=LEVEL_LESSON_ID)
+            .prefetch_related("revisions").order_by("-created_at")[:5])
+    out = []
+    for s in subs:
+        rev = next(iter(s.revisions.all()), None)
+        lv = (rev.feedback or {}).get("level") if rev else None
+        if lv and lv.get("ok"):
+            out.append({"sub": s, "level": lv})
+    return out
+
+
+@learner_required
+def level_check(request):
+    learner = request.learner
+    text, error = "", None
+    if request.method == "POST":
+        text = request.POST.get("text", "").strip()[:LEVEL_MAX_CHARS]
+        result = wlevel.estimate(text, min_words=wlevel.CHECK_MIN_WORDS)
+        if not result["ok"]:
+            error = (f"The level check needs at least {wlevel.CHECK_MIN_WORDS} words so the estimate means something "
+                     f"(you have {result['words']}). Keep going!")
+        else:
+            with transaction.atomic():
+                sub = WritingSubmission.objects.create(
+                    learner=learner, lesson_id=LEVEL_LESSON_ID, prompt="Writing level check", mode="independent",
+                    rubric_version=wlevel.VERSION, content_version=writing.CONTENT_VERSION,
+                    session=learning_session_id(request), created_at=services.now())
+                WritingRevision.objects.create(submission=sub, number=1, text=text,
+                                               feedback={"level": result, "dimensions": {}}, focus_met=False,
+                                               created_at=services.now())
+            return redirect("writing_submission", sid=sub.pk)
+    return render(request, "learning/writing/level_check.html", {
+        "text": text, "error": error, "min_words": wlevel.CHECK_MIN_WORDS, "max_chars": LEVEL_MAX_CHARS,
+        "recent": _recent_checks(learner), "level": None})
+
+
+def _level_result(request, sub):
+    if request.method == "POST":
+        return redirect("writing_lesson", lid=LEVEL_SLUG)
+    rev = sub.revisions.order_by("-number").first()
+    if rev is None:
+        raise Http404
+    level = (rev.feedback or {}).get("level") or wlevel.estimate(rev.text, min_words=wlevel.CHECK_MIN_WORDS)
+    return render(request, "learning/writing/level_check.html", {
+        "text": "", "error": None, "min_words": wlevel.CHECK_MIN_WORDS, "max_chars": LEVEL_MAX_CHARS,
+        "recent": _recent_checks(request.learner), "level": level, "piece": rev, "sub": sub})
 
 
 @learner_required
@@ -138,7 +202,7 @@ def drill(request):
     learner = request.learner
     bank = BANKS["drill"]
     grades = []
-    for g in range(1, 7):
+    for g in range(1, 14):
         rows = []
         for topic in bank.topics(g):
             p = services.projection(learner, "writing", bank.skill(g, topic))

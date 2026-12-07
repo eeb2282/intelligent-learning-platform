@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ilp %}
+{% load ilp static %}
 {% block title %}Chess{% endblock %}
 {% block content %}
 <h1>♞ Chess Academy</h1>
@@ -8,6 +8,10 @@
   <a class="btn primary big" href="{% url 'chess_play' %}">Play a game</a>
   <a class="btn big" href="{% url 'chess_play' %}?mode=assessment">Test game (no coach)</a>
 </div>
+<section class="card roster-strip" aria-label="Your opponents">
+  <h2 class="small">Opponents unlocked: {{ unlocked_count }} of {{ roster|length }}</h2>
+  <ol class="mini-roster">{% for o in roster %}<li class="opp-{{ o.id }}{% if not o.unlocked %} locked{% endif %}{% if o.beaten %} beaten{% endif %}"><img src="{% static o.portrait_path %}" alt="" width="48" height="48"><span class="small">{% if o.unlocked %}{{ o.name }}{% else %}🔒 Level {{ o.level }}{% endif %}</span></li>{% endfor %}</ol>
+</section>
 {% for st in stages %}
 <details class="grade-block"{% if forloop.counter == open_stage %} open{% endif %}>
   <summary><span class="grade-name">Stage {{ st.stage }}: {{ st.name }}</span><span class="small muted">{{ st.solved }} of {{ st.total }} solved</span></summary>
@@ -22,6 +26,6 @@
 <ul>{% for r in recurring %}<li><strong>{{ r.label }}</strong> ({{ r.count }}×){% if r.puzzle %}: <a href="{% url 'chess_puzzle' 'puzzles' r.puzzle.id %}">practise “{{ r.puzzle.title }}”</a>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 <section class="card"><h2>Skills</h2><ul class="skills">{% with p=proj|get:"rules" %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> Rules and piece movement</li>{% endwith %}
 {% for m in motifs %}{% with p=proj|get:m %}<li><span class="state {{ p|state_class }}">{{ p|kid_label }}</span> {{ m|motif_label }}</li>{% endwith %}{% endfor %}</ul></section>
-{% if games %}<section class="card"><h2>Recent games</h2><ul>{% for g in games %}<li>{{ g.created_at|date:"j M" }} vs {{ g.bot }}: {{ g.result }} ({{ g.reason }})</li>{% endfor %}</ul></section>{% endif %}
+{% if games %}<section class="card"><h2>Recent games</h2><ul>{% for g in games %}<li>{{ g.created_at|date:"j M" }} vs {{ g.bot_name }}: {{ g.result }} ({{ g.reason }})</li>{% endfor %}</ul></section>{% endif %}
 <p class="small muted">Rules engine and bots: original ILP code. Bot levels are internal settings, not Elo ratings.</p>
 {% endblock %}

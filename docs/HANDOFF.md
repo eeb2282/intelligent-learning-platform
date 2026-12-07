@@ -1,4 +1,17 @@
-# Handoff record: v0.4 (2026-12-06)
+# Handoff record: v0.5 (2026-12-07)
+
+## What changed since v0.4
+- Chess: animated SVG board (pieces glide, drag or tap, move hints, sounds with mute, move list replay, optional
+  clocks, resign/draw), 8 original opponents unlocked in order, parent dashboard shows opponent names.
+- Writing to college level: advanced track Grades 7-12 and College (43 lessons, 420 drills, 36 new checks);
+  essays up to 6,000 characters; level-up continues to College.
+- Writing level estimate (founder-approved deviation): six-trait estimated level and readability shown separately,
+  level-check page, dashboard trend. Estimate only; not validated against human-marked samples.
+- Arabic Read-to-Me audio pack (Piper ar_JO voice, built on the Mac; see `docs/DEVICES.md` step 4).
+
+---
+
+## Previous: v0.4 (2026-12-06)
 
 Status: **safe local release candidate for 11 December** (synthetic data, home network only; see `docs/DEVICES.md`).
 Requirement status: `docs/CHARTER_COMPLIANCE.md`. Test logs: `docs/test-logs/2026-12-06/`.

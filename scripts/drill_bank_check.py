@@ -72,7 +72,7 @@ def check_module(name):
 def main(argv):
     names = [a for a in argv if not a.startswith("--")]
     if "--all" in argv:
-        names = sorted(p.stem for p in (ROOT / "domain" / "writing" / "drill_bank").glob("g[1-6].py"))
+        names = sorted(p.stem for p in (ROOT / "domain" / "writing" / "drill_bank").glob("g*.py") if p.stem[1:].isdigit())
     problems = []
     for n in names:
         problems += check_module(n)

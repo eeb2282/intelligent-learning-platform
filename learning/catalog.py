@@ -24,6 +24,33 @@ CHESS_MOTIF_LABELS = {
     "rook_endgame": "Rook endings", "opening": "Opening principles",
 }
 
+# Chess opponents (original characters, levels 1-8). The roster lives in
+# static/js/chess-opponents.js between JSON markers, so the browser, the worker and
+# the server share one source of truth. Levels are internal settings, not Elo.
+CHESS_OPPONENTS_JS = Path(__file__).resolve().parents[1] / "static" / "js" / "chess-opponents.js"
+
+
+def _load_chess_opponents():
+    src = CHESS_OPPONENTS_JS.read_text(encoding="utf-8")
+    start, end = "/*ROSTER-JSON-START*/", "/*ROSTER-JSON-END*/"
+    roster = json.loads(src[src.index(start) + len(start):src.index(end)])
+    keep = ("id", "level", "name", "title", "bio", "portrait", "color", "soft", "greeting")
+    return [{k: o[k] for k in keep} for o in sorted(roster, key=lambda o: o["level"])]
+
+
+CHESS_OPPONENTS = _load_chess_opponents()
+CHESS_OPPONENT_BY_ID = {o["id"]: o for o in CHESS_OPPONENTS}
+# Games saved before the roster existed (old bots): level beaten -> unlocks, and names for records.
+CHESS_LEGACY_BOTS = {"pip": (1, "Pip the Puppy"), "hoot": (2, "Professor Hoot"), "rook": (3, "Captain Rookbeard"), "nova": (4, "Robo Nova")}
+
+
+def chess_opponent_name(bot_id):
+    o = CHESS_OPPONENT_BY_ID.get(bot_id)
+    if o:
+        return o["name"]
+    return CHESS_LEGACY_BOTS.get(bot_id, (0, bot_id))[1]
+
+
 ARABIC_SKILLS = {
     "comprehension": "فَهْمُ الْمَقْرُوءِ",
     "vocabulary": "الْمُفْرَدَاتُ",

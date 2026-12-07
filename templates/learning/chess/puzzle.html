@@ -10,10 +10,9 @@
   <div class="board-col">
     <p class="task">{% if kind == "lessons" or item.task %}{{ item.task }}{% elif item.goal == "mate1" %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: checkmate in one.{% else %}{% if item.side == "w" %}White{% else %}Black{% endif %} to move: win material.{% endif %}</p>
     <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
-    <div class="board-controls">{% if kind == "puzzles" %}<button class="btn small" type="button" data-hint>Hint</button>{% endif %}<button class="btn small ghost" type="button" data-reset>Reset</button></div>
-    <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>
+    <div class="board-controls">{% if kind == "puzzles" %}<button class="btn small" type="button" data-hint>Hint</button>{% endif %}<button class="btn small ghost" type="button" data-reset>Reset</button><button class="btn small ghost" type="button" data-sound aria-pressed="true">🔊 Sound on</button></div>
   </div>
   <aside class="side card"><ol class="feed" data-feed aria-live="polite"></ol><a class="btn primary" href="{% if next_url %}{{ next_url }}{% else %}{% url 'chess_home' %}{% endif %}" data-next hidden>{{ next_label }}</a></aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-board.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}

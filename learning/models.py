@@ -113,7 +113,7 @@ class WritingSubmission(models.Model):
 class WritingRevision(models.Model):
     submission = models.ForeignKey(WritingSubmission, on_delete=models.CASCADE, related_name="revisions")
     number = models.PositiveSmallIntegerField()  # 1 = original
-    text = models.TextField(max_length=1500)
+    text = models.TextField(max_length=6000)
     feedback = models.JSONField(default=dict)
     focus_met = models.BooleanField(default=False)
     created_at = models.DateTimeField()

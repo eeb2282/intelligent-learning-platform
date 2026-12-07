@@ -1,0 +1,60 @@
+{% comment %}Writing level estimate (domain/writing/level.py). Expects `level` (the estimate dict). CSS classes only (CSP).{% endcomment %}
+<section class="card wl" aria-labelledby="wl-h">
+  <h2 id="wl-h">Your writing level <span class="wl-est">(estimate)</span></h2>
+  {% if not level.ok %}
+    <p>{{ level.message }}</p>
+    <p class="small"><a href="{% url 'writing_lesson' 'level-check' %}">📏 Try the Writing level check</a> with a longer piece (at least 150 words).</p>
+  {% else %}
+    <div class="wl-overall">
+      <span class="wl-level">{{ level.overall.level }}</span>
+      <span class="tag wl-tag">{{ level.label }}</span>
+    </div>
+    <ol class="wl-bar wl-bar-overall" aria-label="Estimated writing level: {{ level.overall.level }}, on a scale from Grade 3–4 to College">
+      {% for c in level.overall.cells %}<li class="wl-cell wl-{{ c.state }}"><span class="wl-cell-label">{{ c.label }}</span></li>{% endfor %}
+    </ol>
+    {% if level.overall.capped_by %}<p class="small">Your estimate is held here by <strong>{{ level.overall.capped_by }}</strong>: the overall level can be at most one band above your Conventions and Organisation, so growing that trait lifts everything.</p>{% endif %}
+    {% if level.sample_note %}<p class="small muted">{{ level.sample_note }}</p>{% endif %}
+
+    <h3 class="wl-sub">Writing development profile</h3>
+    <ul class="wl-traits">
+      {% for t in level.traits %}
+      <li class="wl-trait">
+        <div class="wl-trait-head"><strong>{{ t.name }}</strong><span class="wl-trait-level">{{ t.level }}</span></div>
+        <ol class="wl-bar" aria-label="{{ t.name }}: {{ t.level }}">
+          {% for c in t.cells %}<li class="wl-cell wl-{{ c.state }}"><span class="sr">{{ c.label }}{% if c.state == "current" %} (this piece){% endif %}</span></li>{% endfor %}
+        </ol>
+        <p class="small wl-desc">{{ t.descriptor }}</p>
+        <details class="wl-more"><summary>What moves you up</summary>
+          <ul>{% for x in t.move_up %}<li>{{ x }}</li>{% endfor %}</ul>
+          <p class="small muted">Measured in this piece: {{ t.evidence|join:" · " }}</p>
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% with nx=level.next %}{% if nx %}
+    <div class="wl-next">
+      <h3>Your next step: {{ nx.trait_name }}{% if nx.model %} → {{ nx.target }}{% endif %}</h3>
+      <p><strong>{{ nx.technique }}.</strong> {{ nx.how }}</p>
+      {% if nx.model %}<p class="wl-model"><span class="small muted">Example at {{ nx.target }} (on another topic):</span><br><q>{{ nx.model }}</q></p>
+      <p class="small muted">{{ nx.note }}</p>{% endif %}
+    </div>
+    {% endif %}{% endwith %}
+
+    {% with r=level.readability %}{% if r %}
+    <details class="wl-complexity">
+      <summary>Text complexity (readability): {{ r.band }}</summary>
+      <p class="small">How hard this text is to <em>read</em>, from sentence length and word length. It is not a measure of how good the writing is: a long run-on sentence raises it, and a clear simple sentence lowers it.</p>
+      <table class="tbl small wl-table"><tbody>
+        <tr><th scope="row">Flesch Reading Ease</th><td>{{ r.flesch_reading_ease }}</td><td class="muted">0–100; higher = easier</td></tr>
+        <tr><th scope="row">Flesch–Kincaid Grade Level</th><td>{{ r.flesch_kincaid_grade }}</td><td class="muted">the grade formula Microsoft Word used</td></tr>
+        <tr><th scope="row">Coleman–Liau Index</th><td>{{ r.coleman_liau }}</td><td class="muted">letters and sentences per 100 words</td></tr>
+        <tr><th scope="row">Automated Readability Index</th><td>{{ r.ari }}</td><td class="muted">characters per word, words per sentence</td></tr>
+        <tr><th scope="row">SMOG</th><td>{% if r.smog is not None %}{{ r.smog }}{% else %}–{% endif %}</td><td class="muted">{% if r.smog_note %}{{ r.smog_note }}{% else %}long words in 30+ sentences{% endif %}</td></tr>
+      </tbody></table>
+      <p class="small muted">{{ r.words }} words · {{ r.sentences }} sentences · {{ r.words_per_sentence }} words per sentence · {{ r.syllables_per_word }} syllables per word.</p>
+    </details>
+    {% endif %}{% endwith %}
+    <p class="small muted wl-caveat">{{ level.caveat }}</p>
+  {% endif %}
+</section>

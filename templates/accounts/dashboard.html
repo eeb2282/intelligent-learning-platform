@@ -20,7 +20,7 @@
   <ul class="small">
     <li><strong>Independent</strong> results come from checks with no hints, on questions the child had not seen. <strong>Assisted</strong> means a hint, explanation or worked solution was used. Assisted work never counts towards independent mastery.</li>
     <li>Skill states follow a provisional rule ({{ reports.0.rows.0.p.rule }}): 3 independent correct answers on fresh questions across at least 2 sessions. "Retained" needs a correct delayed check at least 7 days later. These thresholds are documented defaults, not validated standards.</li>
-    <li>"Not assessed" means there is no evidence yet. No grade-level equivalents or percentiles are shown, because none have been validated.</li>
+    <li>"Not assessed" means there is no evidence yet. No grade-level equivalents or percentiles are shown, because none have been validated. The one exception is the writing level estimate further down, which the founder approved and which is labelled as an estimate.</li>
   </ul>
 </section>
 
@@ -77,14 +77,33 @@
   <p class="small muted">These describe answer patterns the system observed. They are not diagnoses.</p>
 </section>
 
+<section class="card wl-trend-card">
+  <h2>Writing level over time (estimate)</h2>
+  <p class="small muted">Estimated writing level for each piece of 100 words or more among the 10 most recent writing submissions (newest first). <strong>Estimate, not a test result</strong>: it comes from countable features of the writing (sentence structure, vocabulary, linking words, paragraphs, punctuation) on a six-trait scale from Grade 3–4 to College, and it has not been checked against independently marked samples. This is a founder-approved exception to the "no grade-level equivalents" rule above, for writing only. Text complexity (readability) measures how hard a text is to read, not how good it is. Stories and arguments show different things, so compare pieces of a similar kind.</p>
+  <div class="tbl-wrap"><table class="tbl small wl-trend"><thead><tr><th>Date</th><th>Piece</th><th>Words</th><th>Estimated writing level</th><th>Trait to grow next</th><th>Text complexity</th></tr></thead><tbody>
+  {% for s in writing %}{% for rev in s.revisions.all %}{% if forloop.last and rev.feedback.level.ok %}{% with lv=rev.feedback.level %}
+    <tr><td>{{ rev.created_at|date:"j M" }}</td>
+      <td>{% if s.lesson_id == "LEVEL" %}Level check{% else %}Lesson {{ s.lesson_id }}{% endif %}{% if rev.number > 1 %} (revision {{ rev.number|add:"-1" }}){% endif %}</td>
+      <td>{{ lv.words }}</td>
+      <td><span class="wl-level-sm">{{ lv.overall.level }}</span>
+        <ol class="wl-bar wl-bar-sm" aria-hidden="true">{% for c in lv.overall.cells %}<li class="wl-cell wl-{{ c.state }}"></li>{% endfor %}</ol>
+        {% if lv.overall.capped_by %}<span class="muted">held by {{ lv.overall.capped_by }}</span>{% endif %}</td>
+      <td>{{ lv.next.trait_name }}</td>
+      <td>{{ lv.readability.band }}</td></tr>
+  {% endwith %}{% endif %}{% endfor %}{% endfor %}
+    <tr class="wl-empty"><td colspan="6" class="muted">No piece of 100 words or more yet. Longer lesson answers and the child's "Writing level check" appear here.</td></tr>
+  </tbody></table></div>
+</section>
+
 <section class="card">
   <h2>Writing history (originals and revisions)</h2>
   {% for s in writing %}
-    <details class="writing-item"><summary>{{ s.created_at|date:"j M" }} · Lesson {{ s.lesson_id }} · {{ s.mode }}{% if s.hints_used %} · {{ s.hints_used }} hint{{ s.hints_used|pluralize }}{% endif %}{% if s.model_revealed %} · model viewed{% endif %}</summary>
+    <details class="writing-item"><summary>{{ s.created_at|date:"j M" }} · {% if s.lesson_id == "LEVEL" %}Writing level check{% else %}Lesson {{ s.lesson_id }}{% endif %} · {{ s.mode }}{% if s.hints_used %} · {{ s.hints_used }} hint{{ s.hints_used|pluralize }}{% endif %}{% if s.model_revealed %} · model viewed{% endif %}</summary>
       <p class="small muted">Prompt: {{ s.prompt }} · Rubric {{ s.rubric_version }} (automated checks, unreviewed; not a grade)</p>
       {% for rev in s.revisions.all %}
         <div class="rev"><strong>{% if rev.number == 1 %}Original{% else %}Revision {{ rev.number|add:"-1" }}{% endif %}:</strong> <q>{{ rev.text }}</q>
           <ul class="dims">{% for k, v in rev.feedback.dimensions.items %}<li class="dim-{{ v.status }}">{{ k }}: {{ v.status }}{% if v.evidence %} ({{ v.evidence|join:", " }}){% endif %}</li>{% endfor %}</ul>
+          {% if rev.feedback.level.ok %}<p class="small">Writing level (estimate, not a test result): <strong>{{ rev.feedback.level.overall.level }}</strong> · {% for t in rev.feedback.level.traits %}{{ t.name }}: {{ t.level }}{% if not forloop.last %} · {% endif %}{% endfor %} · text complexity {{ rev.feedback.level.readability.band }}</p>{% endif %}
         </div>
       {% endfor %}
     </details>
@@ -94,8 +113,8 @@
 <section class="card">
   <h2>Chess games</h2>
   {% if games %}<table class="tbl"><thead><tr><th>Date</th><th>Opponent</th><th>Mode</th><th>Result</th><th>Moves</th></tr></thead><tbody>
-  {% for g in games %}<tr><td>{{ g.created_at|date:"j M" }}</td><td>{{ g.bot }}</td><td>{{ g.mode }}{% if g.coached %} (coached){% endif %}</td><td>{{ g.result }} {{ g.reason }}</td><td>{{ g.moves|length }}</td></tr>{% endfor %}
-  </tbody></table><p class="small muted">Bot levels are internal difficulty settings, not Elo ratings.</p>{% else %}<p class="muted">No games yet.</p>{% endif %}
+  {% for g in games %}<tr><td>{{ g.created_at|date:"j M" }}</td><td>{{ g.bot_name }}</td><td>{{ g.mode }}{% if g.coached %} (coached){% endif %}</td><td>{{ g.result }} {{ g.reason }}</td><td>{{ g.moves|length }}</td></tr>{% endfor %}
+  </tbody></table><p class="small muted">Opponent levels are internal difficulty settings, not Elo ratings.</p>{% else %}<p class="muted">No games yet.</p>{% endif %}
 </section>
 
 <section class="card">

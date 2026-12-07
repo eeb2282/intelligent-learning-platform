@@ -1,43 +1,118 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Play chess{% endblock %}
+{% block title %}{% if opponent %}Chess vs {{ opponent.name }}{% else %}Choose your opponent{% endif %}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="{% url 'chess_home' %}">← Chess</a> <span class="mode mode-{% if mode == 'assessment' %}independent{% else %}practice{% endif %}">{% if mode == "assessment" %}Test game: coach off{% else %}Practice game{% endif %}</span></p>
-<div class="chess-layout" data-chess-play data-mode="{{ mode }}" data-coach="{{ coach|yesno:'1,0' }}" data-save-url="{% url 'chess_save_game' %}" data-worker-url="{% static 'js/chess-worker.js' %}?v={{ ASSET_VERSION }}">
-  <div class="board-col">
-    <div class="setup card" data-setup>
-      <h2>Choose your opponent</h2>
-      <div class="bots" data-bots></div>
-      <label>Play as <select data-color><option value="w">White (move first)</option><option value="b">Black</option></select></label>
-      <button class="btn primary" type="button" data-start>Start game</button>
+
+{% if not opponent %}
+<section class="chooser" aria-labelledby="choose-h">
+  <h1 id="choose-h">Choose your opponent</h1>
+  <p class="muted">Beat an opponent to unlock the next one. You have unlocked {{ unlocked_count }} of {{ opponents|length }}. Levels 1 to 8 are our own practice levels, not official ratings.</p>
+  <form method="get" action="{% url 'chess_play' %}" class="chooser-form">
+    {% if mode == "assessment" %}<input type="hidden" name="mode" value="assessment">{% endif %}
+    <div class="choose-opts">
+      <fieldset class="seg"><legend>Play as</legend>
+        <label><input type="radio" name="color" value="w" checked><span>White (move first)</span></label>
+        <label><input type="radio" name="color" value="b"><span>Black</span></label>
+        <label><input type="radio" name="color" value="random"><span>Surprise me</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Clock</legend>
+        <label><input type="radio" name="clock" value="0" checked><span>No clock</span></label>
+        <label><input type="radio" name="clock" value="10"><span>10 minutes</span></label>
+        <label><input type="radio" name="clock" value="5"><span>5 minutes</span></label>
+      </fieldset>
     </div>
-    <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
-    <div class="board-controls">
-      <button class="btn small" type="button" data-flip>Flip board</button>
-      {% if mode != "assessment" %}<button class="btn small" type="button" data-undo>Take back</button>{% endif %}
-      <button class="btn small ghost" type="button" data-resign>Resign</button>
+    <ol class="roster" data-roster>
+      {% for o in opponents %}
+      <li>
+        <button type="submit" name="opponent" value="{{ o.id }}" class="opp-tile opp-{{ o.id }}{% if not o.unlocked %} locked{% endif %}{% if o.beaten %} beaten{% endif %}"{% if not o.unlocked %} disabled data-locked{% endif %}>
+          <span class="opp-portrait"><img src="{% static o.portrait_path %}" alt="" width="96" height="96"></span>
+          <span class="lvl-chip">Level {{ o.level }}</span>
+          <strong class="opp-name">{{ o.name }}</strong>
+          <span class="opp-title">{{ o.title }}</span>
+          {% if o.unlocked %}<span class="opp-bio">{{ o.bio }}</span>
+          <span class="opp-go">{% if o.beaten %}★ Beaten {{ o.wins }}× · Play again{% else %}Play!{% endif %}</span>
+          {% else %}<span class="opp-lock">🔒 Beat {{ o.prev_name }} to unlock</span>{% endif %}
+        </button>
+      </li>
+      {% endfor %}
+    </ol>
+  </form>
+</section>
+{% endif %}
+
+<section class="chess-game" data-chess-play data-mode="{{ mode }}" data-coach="{{ coach|yesno:'1,0' }}" data-save-url="{% url 'chess_save_game' %}"
+     data-play-worker-url="{% static 'js/chess-play-worker.js' %}?v={{ ASSET_VERSION }}" data-worker-url="{% static 'js/chess-worker.js' %}?v={{ ASSET_VERSION }}"
+     data-opponent="{{ opponent.id|default:'' }}" data-color="{{ color }}" data-clock="{{ clock }}"{% if not opponent %} hidden{% endif %}>
+  <div class="chess-layout">
+    <div class="board-col">
+      <div class="strip strip-opp opp-{{ opponent.id }}">
+        {% if opponent %}<img class="strip-av" src="{% static opponent.portrait_path %}" alt="" width="44" height="44">{% endif %}
+        <div class="strip-who"><strong>{{ opponent.name }}</strong> <span class="lvl-chip">Level {{ opponent.level }}</span>
+          <span class="thinking" data-thinking hidden><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="sr-only">thinking</span></span></div>
+        <div class="caps" data-caps="opp"></div>
+        <div class="clock" data-clock-opp hidden></div>
+      </div>
+      <div class="board-wrap">
+        {% if mode != "assessment" %}<div class="evalbar" data-evalbar hidden role="img" aria-label="Evaluation"><div class="evalbar-fill" data-eval-fill></div></div>{% endif %}
+        <div class="board theme-{{ theme }}" data-board role="grid" aria-label="Chess board"></div>
+      </div>
+      <div class="strip strip-me">
+        <span class="strip-av me-av" aria-hidden="true">{{ active_learner.avatar }}</span>
+        <div class="strip-who"><strong>{{ active_learner.display_name }}</strong> <span class="small muted">(you, {% if color == "b" %}Black{% else %}White{% endif %})</span></div>
+        <div class="caps" data-caps="me"></div>
+        <div class="clock" data-clock-me hidden></div>
+      </div>
+      <div class="replay-bar" data-replay hidden><span data-replay-text></span> <button class="btn small primary" type="button" data-live>Back to the game</button></div>
+      <div class="board-controls">
+        {% if mode != "assessment" %}<button class="btn small" type="button" data-undo>↶ Take back</button>{% endif %}
+        <button class="btn small" type="button" data-draw>½ Offer a draw</button>
+        <button class="btn small ghost" type="button" data-resign>Resign</button>
+        <button class="btn small ghost" type="button" data-flip>⇅ Flip board</button>
+        <button class="btn small ghost" type="button" data-sound aria-pressed="true">🔊 Sound on</button>
+        {% if mode != "assessment" %}<button class="btn small ghost" type="button" data-eval-toggle aria-pressed="false">📊 Eval bar</button>{% endif %}
+      </div>
+      {% if mode != "assessment" %}<div class="retry card" data-retry hidden>
+        <p>The coach spotted a problem with that move. Want another go?</p>
+        <div class="row"><button class="btn primary small" type="button" data-retry-undo>Take back and try again</button>
+        <button class="btn small ghost" type="button" data-retry-go>Keep going</button></div>
+      </div>{% endif %}
+      <div class="result-card card opp-{{ opponent.id }}" data-result hidden aria-live="polite">
+        {% if opponent %}<img src="{% static opponent.portrait_path %}" alt="" width="72" height="72">{% endif %}
+        <div>
+          <h2 data-result-title></h2>
+          <p data-result-line></p>
+          <p class="unlock-note" data-unlock hidden></p>
+          <div class="row"><a class="btn primary" href="{{ again_url }}">Play again</a> <a class="btn" href="{{ chooser_url }}">Choose an opponent</a></div>
+        </div>
+      </div>
     </div>
-    {% if mode != "assessment" %}<div class="retry card" data-retry hidden>
-      <p>The coach spotted a problem with that move. Want another go?</p>
-      <div class="row"><button class="btn primary small" type="button" data-retry-undo>Take back and try again</button>
-      <button class="btn small ghost" type="button" data-retry-go>Keep going</button></div>
-    </div>{% endif %}
-    <div class="promo card" data-promo hidden><p>Promote to:</p><div class="row"></div></div>
+    <aside class="side card">
+      <div class="opp-card opp-{{ opponent.id }}">
+        {% if opponent %}<img src="{% static opponent.portrait_path %}" alt="Portrait of {{ opponent.name }}" width="72" height="72">{% endif %}
+        <div><strong class="opp-name">{{ opponent.name }}</strong> <span class="lvl-chip">Level {{ opponent.level }} of 8</span>
+          <p class="small">{{ opponent.bio }}</p></div>
+      </div>
+      <p class="bubble opp-{{ opponent.id }}" data-bubble aria-live="polite">{{ opponent.greeting }}</p>
+      <div class="moves-head"><h2 class="small">Moves</h2>
+        <div class="move-nav" role="group" aria-label="Look back through the game">
+          <button class="btn small ghost" type="button" data-nav="first" aria-label="Starting position">⏮</button>
+          <button class="btn small ghost" type="button" data-nav="prev" aria-label="Previous move">◀</button>
+          <button class="btn small ghost" type="button" data-nav="next" aria-label="Next move">▶</button>
+          <button class="btn small ghost" type="button" data-nav="last" aria-label="Current position">⏭</button>
+        </div></div>
+      <ol class="movelist" data-moves></ol>
+      <h2 class="small">Game feed</h2>
+      <ol class="feed" data-feed aria-live="polite"></ol>
+      <section class="game-review" data-review hidden aria-live="polite">
+        <h2 class="small">Game review</h2>
+        <p class="small muted" data-review-status></p>
+        <ol class="feed review-list" data-review-list></ol>
+        <button class="btn small" type="button" data-review-back hidden>Back to the final position</button>
+        <p class="small muted">Checked by the ILP engine (a learning tool, not a grandmaster).</p>
+      </section>
+    </aside>
   </div>
-  <aside class="side card">
-    <div class="opponent" data-opponent></div>
-    <h2 class="small">Game feed</h2>
-    <ol class="feed" data-feed aria-live="polite"></ol>
-    <h2 class="small">Moves</h2>
-    <ol class="movelist" data-moves></ol>
-    <section class="game-review" data-review hidden aria-live="polite">
-      <h2 class="small">Game review</h2>
-      <p class="small muted" data-review-status></p>
-      <ol class="feed review-list" data-review-list></ol>
-      <button class="btn small" type="button" data-review-back hidden>Back to the final position</button>
-      <p class="small muted">Checked by the ILP engine (a learning tool, not a grandmaster).</p>
-    </section>
-  </aside>
-</div>
+</section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-coach.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/chess-engine.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-coach.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-opponents.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-board.js' %}?v={{ ASSET_VERSION }}"></script><script src="{% static 'js/chess-ui.js' %}?v={{ ASSET_VERSION }}"></script>{% endblock %}

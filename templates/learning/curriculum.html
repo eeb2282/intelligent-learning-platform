@@ -51,7 +51,7 @@
 <header class="cur-head">
   <p class="crumbs"><a href="{% url a.url %}">{{ a.icon }} {{ a.title }}</a></p>
   <h1>Your learning map</h1>
-  <p class="muted">Every unit from {{ grade_word }} 1 to {{ grade_word }} 6. Ticks show what you've finished. You can open any unit.</p>
+  <p class="muted">Every unit from {{ grade_word }} 1 to {% if academy == "writing" %}college level (Grades 7–12 and College are the advanced track){% else %}{{ grade_word }} 6{% endif %}. Ticks show what you've finished. You can open any unit.</p>
 </header>
 
 {% if moved %}<section class="card mastered-banner"><h2>Moved up to {{ grade_word }} {{ moved }} (parent approved).</h2><p>Earlier units stay open. If something from an earlier grade is missed later, it will be suggested first.</p></section>{% endif %}
@@ -69,7 +69,7 @@
 {% for g in map.grades %}
 <details class="grade-block"{% if g.grade == map.start or g.grade == map.next.unit.grade %} open{% endif %}>
   <summary>
-    <span class="grade-name">{{ grade_word }} {{ g.grade }}{% for k, v in stage_names.items %}{% if k == g.grade %}: {{ v }}{% endif %}{% endfor %}</span>
+    <span class="grade-name">{% if g.grade == 13 %}College{% else %}{{ grade_word }} {{ g.grade }}{% endif %}{% for k, v in stage_names.items %}{% if k == g.grade %}: {{ v }}{% endif %}{% endfor %}</span>
     <progress max="100" value="{{ g.pct }}" aria-label="{{ grade_word }} {{ g.grade }} progress">{{ g.pct }}%</progress>
     <span class="small muted">{{ g.pct }}%</span>
   </summary>

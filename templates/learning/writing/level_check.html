@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Writing level check{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{% url 'writing_home' %}">← Writing</a></p>
+<h1>📏 Writing level check</h1>
+<p class="muted">Write or paste a longer piece of your own writing (at least {{ min_words }} words): a story, an explanation or an argument. You'll get an <strong>estimate</strong> of your writing level across six traits and one next step. It is not a test and it doesn't change your progress.</p>
+
+{% if level %}
+<section class="card">
+  <p class="small muted">Your piece ({{ level.words }} words){% if sub %}, {{ sub.created_at|date:"j M Y" }}{% endif %}:</p>
+  <p class="draft latest wl-piece">{{ piece.text }}</p>
+</section>
+{% include "learning/writing/_level.html" %}
+{% endif %}
+
+<section class="card">
+  <form method="post" action="{% url 'writing_lesson' 'level-check' %}">{% csrf_token %}
+    <label class="prompt" for="wl-text">{% if level %}Check another piece{% else %}Your writing{% endif %}</label>
+    {% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+    <textarea id="wl-text" name="text" rows="14" maxlength="{{ max_chars }}" required>{{ text }}</textarea>
+    <p class="small muted">At least {{ min_words }} words. Your text is kept with your other writing so a grown-up can see it.</p>
+    <button class="btn primary" type="submit">Check my writing level</button>
+  </form>
+</section>
+
+{% if recent %}
+<section class="card">
+  <h2>Your recent checks</h2>
+  <ul class="wl-recent">{% for r in recent %}<li><a href="{% url 'writing_submission' r.sub.pk %}">{{ r.sub.created_at|date:"j M" }}</a>: {{ r.level.overall.level }} <span class="small muted">({{ r.level.words }} words)</span></li>{% endfor %}</ul>
+  <p class="small muted">Estimates change with the kind of writing (a story and an argument show different things), so compare pieces of a similar kind.</p>
+</section>
+{% endif %}
+{% endblock %}

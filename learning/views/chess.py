@@ -5,19 +5,24 @@ are checked on the server against engine-verified accepted moves
 (domain/chess/puzzles.json), so the answer list is never sent to the browser.
 """
 import json
+import random
 import re
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.db import IntegrityError, transaction
 
+from django.contrib import messages
 from django.http import Http404, HttpResponseBadRequest, JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.access import learner_required, learning_session_id
 
 from .. import services
-from ..catalog import CHESS, CHESS_MOTIFS, chess_item, chess_public
+from ..catalog import (CHESS, CHESS_LEGACY_BOTS, CHESS_MOTIFS, CHESS_OPPONENT_BY_ID, CHESS_OPPONENTS, chess_item,
+                       chess_opponent_name, chess_public)
 from ..models import ChessGame
 
 # Recurring error types found by the post-game review (static/js/chess-coach.js).
@@ -50,7 +55,38 @@ _register_labels()
 
 UCI = re.compile(r"^[a-h][1-8][a-h][1-8][qrbn]?$")
 SAN = re.compile(r"^[KQRBNa-hx1-8O=+#\-]{2,8}$")
-BOT_IDS = ("pip", "hoot", "rook", "nova")
+BOT_IDS = tuple(CHESS_OPPONENT_BY_ID) + tuple(CHESS_LEGACY_BOTS)  # roster + bots from before the roster
+CLOCKS = (0, 5, 10)  # minutes; 0 = untimed (the default for children)
+
+
+def _bot_level(bot_id):
+    o = CHESS_OPPONENT_BY_ID.get(bot_id)
+    return o["level"] if o else CHESS_LEGACY_BOTS.get(bot_id, (0,))[0]
+
+
+def highest_beaten(learner):
+    """Highest opponent level this learner has beaten (any mode). 0 = none yet."""
+    best = 0
+    for bot, result, color in ChessGame.objects.filter(learner=learner).values_list("bot", "result", "learner_color"):
+        if (result == "1-0" and color == "w") or (result == "0-1" and color == "b"):
+            best = max(best, _bot_level(bot))
+    return best
+
+
+def opponent_states(learner):
+    """The roster with this learner's progress: level N unlocks after beating level N-1
+    (or any stronger opponent). Unlocks are never taken away."""
+    top = highest_beaten(learner)
+    wins = {}
+    for bot, result, color in ChessGame.objects.filter(learner=learner).values_list("bot", "result", "learner_color"):
+        if (result == "1-0" and color == "w") or (result == "0-1" and color == "b"):
+            wins[bot] = wins.get(bot, 0) + 1
+    out, prev = [], None
+    for o in CHESS_OPPONENTS:
+        out.append({**o, "unlocked": o["level"] <= top + 1, "beaten": wins.get(o["id"], 0) > 0, "wins": wins.get(o["id"], 0),
+                    "portrait_path": "img/chess/opponents/" + o["portrait"], "prev_name": prev["name"] if prev else ""})
+        prev = o
+    return out
 
 
 @learner_required
@@ -59,7 +95,10 @@ def home(request):
     proj = services.projections(learner, "chess", ["rules", *CHESS_MOTIFS])
     solved = set(services.Attempt.objects.filter(learner=learner, subject="chess", correct=True)
                  .values_list("activity__item_ref", flat=True))
-    games = ChessGame.objects.filter(learner=learner).order_by("-created_at")[:5]
+    games = list(ChessGame.objects.filter(learner=learner).order_by("-created_at")[:5])
+    for g in games:
+        g.bot_name = chess_opponent_name(g.bot)
+    roster = opponent_states(learner)
     from domain.curriculum import CHESS_STAGES
     stages = []
     for n, name in CHESS_STAGES.items():
@@ -70,7 +109,8 @@ def home(request):
     open_stage = next((s["stage"] for s in stages if s["solved"] < s["total"]), 1)
     return render(request, "learning/chess/home.html", {"stages": stages, "open_stage": open_stage, "solved": solved,
                                                          "proj": proj, "motifs": CHESS_MOTIFS, "games": games,
-                                                         "recurring": recurring_errors(learner, solved)})
+                                                         "recurring": recurring_errors(learner, solved), "roster": roster,
+                                                         "unlocked_count": sum(1 for o in roster if o["unlocked"])})
 
 
 def recurring_errors(learner, solved=frozenset(), days=30):
@@ -135,10 +175,40 @@ def _record_game_errors(learner, game, errors, session):
 
 @learner_required
 def play(request):
+    """Without ?opponent: the "Choose your opponent" screen. With it: the game page.
+    Locked opponents can't be started (server-side check, not just a greyed-out tile)."""
     learner = request.learner
     mode = "assessment" if request.GET.get("mode") == "assessment" else "practice"
-    return render(request, "learning/chess/play.html", {"mode": mode, "coach": learner.chess_coach and mode == "practice",
-                                                         "theme": learner.board_theme})
+    states = opponent_states(learner)
+    chooser = reverse("chess_play") + ("?mode=assessment" if mode == "assessment" else "")
+    opponent = None
+    opp_id = request.GET.get("opponent", "")
+    if opp_id:
+        opponent = next((o for o in states if o["id"] == opp_id), None)
+        if opponent is None or not opponent["unlocked"]:
+            if opponent is not None:
+                messages.info(request, f"{opponent['name']} is still locked. Beat {opponent['prev_name']} first!")
+            return redirect(chooser)
+    color_choice = request.GET.get("color", "w")
+    if color_choice not in ("w", "b", "random"):
+        color_choice = "w"
+    color = random.choice("wb") if color_choice == "random" else color_choice
+    try:
+        clock = int(request.GET.get("clock", "0"))
+    except ValueError:
+        clock = 0
+    if clock not in CLOCKS:
+        clock = 0
+    again = None
+    if opponent:
+        q = {"opponent": opponent["id"], "color": color_choice, "clock": clock}
+        if mode == "assessment":
+            q["mode"] = "assessment"
+        again = reverse("chess_play") + "?" + urlencode(q)
+    return render(request, "learning/chess/play.html", {
+        "mode": mode, "coach": learner.chess_coach and mode == "practice", "theme": learner.board_theme,
+        "opponents": states, "opponent": opponent, "color": color, "clock": clock, "again_url": again,
+        "chooser_url": chooser, "unlocked_count": sum(1 for o in states if o["unlocked"])})
 
 
 def _item_or_404(kind, cid):
@@ -230,6 +300,10 @@ def save_game(request):
     if not all(isinstance(m, str) and SAN.match(m) for m in moves):
         return HttpResponseBadRequest("bad moves")
     mode = "assessment" if body.get("mode") == "assessment" else "practice"
+    before = highest_beaten(request.learner)
+    opp = CHESS_OPPONENT_BY_ID.get(bot)
+    if opp and opp["level"] > before + 1:
+        return JsonResponse({"saved": False, "error": "locked"}, status=403)
     try:
         mistakes = max(0, min(int(body.get("mistakes", 0) or 0), 300))
     except (TypeError, ValueError):
@@ -246,4 +320,10 @@ def save_game(request):
     if created:
         services.award(request.learner, "chess_game", 3, f"game:{game.pk}")
     recorded = _record_game_errors(request.learner, game, body.get("errors"), learning_session_id(request))
-    return JsonResponse({"saved": True, "id": game.pk, "errors_recorded": recorded})
+    out = {"saved": True, "id": game.pk, "errors_recorded": recorded}
+    after = highest_beaten(request.learner) if created else before
+    if after > before:
+        nxt = next((o for o in CHESS_OPPONENTS if o["level"] == after + 1 and o["level"] > before + 1), None)
+        if nxt:
+            out["unlocked"] = {"id": nxt["id"], "name": nxt["name"], "level": nxt["level"]}
+    return JsonResponse(out)

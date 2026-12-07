@@ -12,10 +12,11 @@
 from dataclasses import dataclass, field
 
 from . import analyzer
+from . import level as L
 from . import sentences as S
 from .lessons import CONVENTIONS, RUBRIC_VERSION
 
-MAX_CHARS = 1500
+MAX_CHARS = 6000  # room for multi-paragraph essays on the advanced track
 
 
 @dataclass
@@ -34,6 +35,7 @@ class Feedback:
     technique: dict | None = None                      # ONE technique for the next step, example on another topic
     tracking: dict = field(default_factory=dict)       # five writing dimensions, counts + met/not_yet/unsure
     comparison: list = field(default_factory=list)     # filled by the view when this is a revision
+    level: dict | None = None                          # level.py estimate (or "write more" under 100 words)
 
 
 PRAISE = {
@@ -113,6 +115,7 @@ def analyse(lesson, text, prompt=""):
     if not fb.works:
         fb.works.append("You've made a start, and every writer starts with a draft.")
     _sentence_layer(fb, lesson, text, obs, prompt)
+    fb.level = L.estimate(text)
     return fb
 
 

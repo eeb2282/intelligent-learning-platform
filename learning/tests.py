@@ -278,6 +278,37 @@ class WritingTests(Base):
         self.assertNotContains(r, "grade level equivalent")
 
 
+class AdvancedWritingTrackTests(Base):
+    """Grades 7-13 (13 = College): lessons are reachable, long essays are kept whole, and levels go past Grade 6."""
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.older)
+
+    def test_home_lists_college_and_advanced_lessons_open(self):
+        r = self.client.get(reverse("writing_home"))
+        self.assertContains(r, "College")
+        self.assertContains(r, "advanced track starts here")
+        for lid in ("W37", "W79"):
+            self.assertEqual(self.client.get(reverse("writing_lesson", args=[lid])).status_code, 200)
+
+    def test_long_essay_is_kept_whole(self):
+        para = ("Cities should plant more trees because shade lowers summer temperatures, and cooler streets "
+                "make walking safer for older residents. However, trees cost money to water. ")
+        essay = "\n\n".join([para * 4] * 5)
+        self.assertGreater(len(essay), 3000)
+        self.client.post(reverse("writing_lesson", args=["W60"]), {"text": essay, "prompt": "x"})
+        rev = WritingRevision.objects.get(submission__learner=self.older)
+        self.assertEqual(rev.text, essay.strip())
+
+    def test_writing_levels_continue_past_grade_six(self):
+        from learning.curriculum_progress import move_up_early, set_start_grade, top_grade
+        self.assertEqual(top_grade("writing"), 13)
+        self.assertEqual(top_grade("math"), 6)
+        set_start_grade(self.older, "writing", 12, "test")
+        self.assertEqual(move_up_early(self.older, "writing"), 13)
+        self.assertIsNone(move_up_early(self.older, "writing"))
+
+
 class ArabicTests(Base):
     def setUp(self):
         super().setUp()
@@ -1030,3 +1061,203 @@ class ArabicAudioPackTests(Base):
     def test_clips_need_a_signed_in_family(self):
         self.client.logout()
         self.assertNotEqual(self.client.get(reverse("arabic_say"), {"t": "كَتَبَ"}).status_code, 200)
+
+
+class ChessPolishTests(Base):
+    """Opponent roster, locked/unlocked opponents and the polished game page (Charter §14)."""
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.older)
+        self.n = 0
+
+    def play_url(self, **q):
+        from urllib.parse import urlencode
+        return reverse("chess_play") + ("?" + urlencode(q) if q else "")
+
+    def save(self, bot, result="1-0", color="w", **kw):
+        self.n += 1
+        body = {"id": f"pol{self.n}", "bot": bot, "mode": "practice", "coached": True, "color": color, "result": result,
+                "reason": "checkmate", "moves": ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"], **kw}
+        return self.client.post(reverse("chess_save_game"), json.dumps(body), content_type="application/json")
+
+    def test_roster_is_shared_with_the_browser_and_complete(self):
+        from pathlib import Path
+        from django.conf import settings
+        from .catalog import CHESS_OPPONENTS
+        self.assertEqual([o["level"] for o in CHESS_OPPONENTS], list(range(1, 9)))
+        self.assertEqual(len({o["id"] for o in CHESS_OPPONENTS}), 8)
+        for o in CHESS_OPPONENTS:
+            self.assertTrue((Path(settings.BASE_DIR) / "static" / "img" / "chess" / "opponents" / o["portrait"]).exists(), o["id"])
+
+    def test_opponent_screen_renders_with_locks(self):
+        page = self.client.get(reverse("chess_play"))
+        self.assertContains(page, "Choose your opponent")
+        from .catalog import CHESS_OPPONENTS
+        for o in CHESS_OPPONENTS:
+            self.assertContains(page, o["name"])
+            self.assertContains(page, f"img/chess/opponents/{o['id']}.svg")
+        self.assertContains(page, "data-locked", count=7)  # only level 1 is open for a new learner
+        self.assertContains(page, 'value="tilly" class="opp-tile opp-tilly"')
+        self.assertContains(page, "Beat Tilly Sprout to unlock")
+        self.assertContains(page, "not official ratings")
+
+    def test_game_page_renders(self):
+        page = self.client.get(self.play_url(opponent="tilly", color="b", clock=10))
+        self.assertEqual(page.status_code, 200)
+        for s in ('data-opponent="tilly"', 'data-color="b"', 'data-clock="10"', "img/chess/opponents/tilly.svg", "Tilly Sprout",
+                  "js/chess-board.js", "js/chess-opponents.js", "js/chess-play-worker.js", "data-moves", "data-nav=\"prev\"",
+                  'data-caps="me"', "data-draw", "data-resign", "data-sound", "data-evalbar", "(you, Black)", "Level 1 of 8"):
+            self.assertContains(page, s)
+        self.assertNotContains(page, "data-locked")  # no chooser on the game page
+        # Unknown parameters fall back to safe defaults: untimed, a real colour.
+        page = self.client.get(self.play_url(opponent="tilly", color="random", clock=99))
+        self.assertContains(page, 'data-clock="0"')
+        self.assertTrue('data-color="w"' in page.content.decode() or 'data-color="b"' in page.content.decode())
+
+    def test_locked_opponents_cannot_be_started_or_saved(self):
+        for opp in ("pomelo", "celesta", "nobody"):
+            r = self.client.get(self.play_url(opponent=opp))
+            self.assertRedirects(r, reverse("chess_play"), fetch_redirect_response=False)
+        r = self.client.get(self.play_url(opponent="celesta", mode="assessment"))
+        self.assertRedirects(r, reverse("chess_play") + "?mode=assessment", fetch_redirect_response=False)
+        self.assertEqual(self.save("celesta").status_code, 403)
+        self.assertFalse(ChessGame.objects.filter(learner=self.older).exists())
+
+    def test_beating_an_opponent_unlocks_the_next_one(self):
+        self.assertNotIn("unlocked", self.save("tilly", result="1/2-1/2").json())  # a draw doesn't unlock
+        self.assertNotIn("unlocked", self.save("tilly", result="1-0", color="b").json())  # a loss as Black doesn't either
+        self.assertEqual(self.client.get(self.play_url(opponent="pomelo")).status_code, 302)
+        r = self.save("tilly", result="0-1", color="b")  # a win as Black
+        self.assertEqual(r.json()["unlocked"], {"id": "pomelo", "name": "Pomelo Pockets", "level": 2})
+        self.assertEqual(self.client.get(self.play_url(opponent="pomelo")).status_code, 200)
+        self.assertEqual(self.client.get(self.play_url(opponent="wren")).status_code, 302)
+        self.assertNotIn("unlocked", self.save("tilly").json())  # beating Tilly again unlocks nothing new
+        self.assertContains(self.client.get(reverse("chess_play")), "data-locked", count=6)
+        # Each child has their own progress.
+        self.as_learner(self.younger)
+        self.assertContains(self.client.get(reverse("chess_play")), "data-locked", count=7)
+
+    def test_wins_against_the_old_bots_still_count(self):
+        self.save("nova")  # old level-4 bot
+        page = self.client.get(reverse("chess_play"))
+        self.assertContains(page, "data-locked", count=3)  # levels 1-5 open
+        home = self.client.get(reverse("chess_home"))
+        self.assertContains(home, "Opponents unlocked: 5 of 8")
+        self.assertContains(home, "vs Robo Nova")
+
+    def test_assessment_mode_hides_coach_eval_bar_and_take_back(self):
+        page = self.client.get(self.play_url(opponent="tilly", mode="assessment"))
+        self.assertContains(page, 'data-coach="0"')
+        self.assertContains(page, 'data-mode="assessment"')
+        for s in ("data-evalbar", "data-eval-toggle", "data-undo", "data-retry"):
+            self.assertNotContains(page, s)
+        practice = self.client.get(self.play_url(opponent="tilly"))
+        self.assertContains(practice, 'data-coach="1"')
+        self.assertContains(practice, "data-evalbar")
+        self.assertContains(practice, "data-retry-undo")
+
+    def test_chess_templates_and_assets_have_no_external_urls(self):
+        import re
+        from pathlib import Path
+        from django.conf import settings
+        base = Path(settings.BASE_DIR)
+        files = [*(base / "templates" / "learning" / "chess").glob("*.html"), *(base / "static" / "img" / "chess").rglob("*.svg"),
+                 *(base / "static" / "js").glob("chess-*.js")]
+        self.assertGreaterEqual(len(files), 15)
+        for f in files:
+            text = f.read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", "")  # SVG namespace name, not a fetch
+            self.assertIsNone(re.search(r"https?://", text), f.name)
+            self.assertIsNone(re.search(r"\sstyle\s*=", text), f.name)  # CSP: no inline style attributes
+
+
+class WritingLevelTests(Base):
+    """Writing level estimate (domain/writing/level.py) through the web layer: estimate labels, the level-check
+    page, lesson submissions and the parent dashboard trend."""
+
+    PIECE = ("Every spring the river beside our town floods the low fields, and every spring people argue about "
+             "whether the new wall will finally stop it. Although the wall was finished three years ago, the water "
+             "still reaches the bakery on Mill Street, which suggests that the problem is not only the height of the "
+             "river.\n\nOne reason is that the fields upstream have changed. When farmers drained the marshes to grow "
+             "more wheat, they removed the wet ground that once soaked up the rain like a sponge. As a result, the "
+             "water now rushes downhill much faster than before.\n\nHowever, some engineers believe that the wall "
+             "simply needs to be taller. This view is understandable, but it ignores the evidence from other valleys, "
+             "where restoring small wetlands reduced flooding at a lower cost. For these reasons, our town should "
+             "consider giving part of the land back to the river instead of only building higher walls.")
+
+    def setUp(self):
+        super().setUp()
+        self.as_learner(self.older)
+
+    def _check(self, text):
+        return self.client.post(reverse("writing_lesson", args=["level-check"]), {"text": text})
+
+    def test_level_check_page_explains_it_is_an_estimate(self):
+        r = self.client.get(reverse("writing_lesson", args=["level-check"]))
+        self.assertContains(r, "Writing level check")
+        self.assertContains(r, "estimate")
+        self.assertContains(r, "at least 150 words")
+        self.assertEqual(self.client.get(reverse("writing_independent", args=["level-check"])).status_code, 404)
+
+    def test_too_short_asks_for_more_and_saves_nothing(self):
+        r = self._check("A short piece of writing that is far too short to judge.")
+        self.assertContains(r, "needs at least 150 words")
+        self.assertFalse(WritingSubmission.objects.filter(learner=self.older, lesson_id="LEVEL").exists())
+
+    def test_profile_shown_stored_and_kept_out_of_mastery(self):
+        before = Activity.objects.filter(learner=self.older).count()
+        r = self._check(self.PIECE)
+        sub = WritingSubmission.objects.get(learner=self.older, lesson_id="LEVEL")
+        self.assertRedirects(r, reverse("writing_submission", args=[sub.pk]))
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        for text in ("Your writing level", "(estimate)", "Estimate, not a test result", "Writing development profile",
+                     "Ideas &amp; development", "Sentence fluency &amp; structure", "Conventions", "What moves you up",
+                     "Your next step", "Text complexity (readability)", "Flesch–Kincaid Grade Level", "needs more text"):
+            self.assertContains(page, text)
+        self.assertNotRegex(page.content.decode(), r"\sstyle\s*=")  # CSP: bars are CSS classes only
+        lv = WritingRevision.objects.get(submission=sub).feedback["level"]
+        self.assertTrue(lv["ok"])
+        self.assertEqual(len(lv["traits"]), 6)
+        self.assertEqual(Activity.objects.filter(learner=self.older).count(), before)  # not a lesson attempt
+
+    def test_lesson_submission_short_text_says_write_more(self):
+        self.client.post(reverse("writing_lesson", args=["W4"]), {"text": "The boy went home.", "prompt": "x"})
+        sub = WritingSubmission.objects.filter(learner=self.older, lesson_id="W4").latest("created_at")
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        self.assertContains(page, "Your writing level")
+        self.assertContains(page, "Write more to get a level")
+        self.assertNotContains(page, "Writing development profile")
+
+    def test_lesson_submission_long_text_shows_trait_bars(self):
+        self.client.post(reverse("writing_lesson", args=["W9"]), {"text": self.PIECE, "prompt": "x"})
+        sub = WritingSubmission.objects.filter(learner=self.older, lesson_id="W9").latest("created_at")
+        rev = WritingRevision.objects.get(submission=sub, number=1)
+        self.assertTrue(rev.feedback["level"]["ok"])
+        page = self.client.get(reverse("writing_submission", args=[sub.pk]))
+        self.assertContains(page, "wl-cell wl-current", count=7)  # overall bar + six trait bars
+        # a draft saved before the estimate existed gets it computed for display
+        rev.feedback = {k: v for k, v in rev.feedback.items() if k != "level"}
+        rev.save()
+        self.assertContains(self.client.get(reverse("writing_submission", args=[sub.pk])), "Writing development profile")
+
+    def test_another_learner_cannot_open_a_level_check(self):
+        self._check(self.PIECE)
+        sub = WritingSubmission.objects.get(learner=self.older, lesson_id="LEVEL")
+        self.as_learner(self.younger)
+        self.assertEqual(self.client.get(reverse("writing_submission", args=[sub.pk])).status_code, 404)
+
+    def test_parent_dashboard_shows_trend_with_caveats(self):
+        self._check(self.PIECE)
+        self.client.post(reverse("writing_lesson", args=["W4"]), {"text": "The boy went home.", "prompt": "x"})
+        s = self.client.session
+        s.pop("learner_id", None)
+        s.save()
+        self.client.post(reverse("unlock"), {"password": PW})
+        page = self.client.get(reverse("dashboard", args=[self.older.id]))
+        self.assertContains(page, "Writing level over time (estimate)")
+        self.assertContains(page, "Estimate, not a test result")
+        self.assertContains(page, "measures how hard a text is to read, not how good it is")
+        self.assertContains(page, "Level check")
+        self.assertContains(page, "Writing level check")
+        self.assertNotContains(page, "grade level equivalent")
+        self.assertNotRegex(page.content.decode(), r"\sstyle\s*=")

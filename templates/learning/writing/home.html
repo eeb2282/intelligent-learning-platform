@@ -5,11 +5,11 @@
 <h1>✏️ Grammar &amp; Creative Writing</h1>
 <div class="academy-tools"><a class="btn primary" href="{% url 'curriculum' 'writing' %}">🗺️ Learning map: Grade 1 to 6</a></div>
 <p class="muted">One skill at a time: see a model, write, get one clear next step, and revise.</p>
-<p><a class="btn" href="{% url 'writing_drill' %}">⚡ Quick grammar drills</a></p>
+<p><a class="btn" href="{% url 'writing_drill' %}">⚡ Quick grammar drills</a> <a class="btn" href="{% url 'writing_lesson' 'level-check' %}">📏 Writing level check</a></p>
 {% regroup lessons by grade as by_grade %}
 {% for grp in by_grade %}
 <details class="grade-block"{% if grp.grouper == open_grade %} open{% endif %}>
-  <summary><span class="grade-name">Grade {{ grp.grouper }}</span><span class="small muted">{{ grp.list|length }} lessons</span></summary>
+  <summary><span class="grade-name">{% if grp.grouper == 13 %}College{% else %}Grade {{ grp.grouper }}{% endif %}{% if grp.grouper == 7 %} (advanced track starts here){% endif %}</span><span class="small muted">{{ grp.list|length }} lessons</span></summary>
   <div class="unit-list">
   {% for lesson in grp.list %}{% with p=proj|get:lesson.id %}
   <article class="unit-card">

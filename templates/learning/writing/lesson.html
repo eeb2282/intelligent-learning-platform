@@ -14,7 +14,7 @@
   <form method="post">{% csrf_token %}
     <input type="hidden" name="prompt" value="{{ prompt }}">
     <label class="prompt" for="text">{{ prompt }}</label>
-    <textarea id="text" name="text" rows="{% if lesson.id == 'W10' or lesson.id == 'W9' %}8{% else %}3{% endif %}" maxlength="1500" required spellcheck="false"></textarea>
+    <textarea id="text" name="text" rows="{% if lesson.band == 'D' %}14{% elif lesson.id == 'W10' or lesson.id == 'W9' %}8{% else %}3{% endif %}" maxlength="6000" required spellcheck="false"></textarea>
     <button class="btn primary" type="submit">Get feedback</button>
   </form>
   {% if mode == "independent" %}<p class="small muted">No hints and no model in this one. Show what you can do!</p>{% endif %}

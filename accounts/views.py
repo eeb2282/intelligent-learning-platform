@@ -110,7 +110,10 @@ def dashboard(request, lid):
     cards = services.ReviewCard.objects.filter(learner=learner)
     mis = [(subject, code, n, MISCONCEPTIONS.get(code, (code, None))[0]) for (subject, code), n in services.recent_misconceptions(learner)[:8]]
     writing = WritingSubmission.objects.filter(learner=learner).prefetch_related("revisions").order_by("-created_at")[:10]
-    games = ChessGame.objects.filter(learner=learner).order_by("-created_at")[:10]
+    games = list(ChessGame.objects.filter(learner=learner).order_by("-created_at")[:10])
+    from learning.catalog import chess_opponent_name
+    for g in games:
+        g.bot_name = chess_opponent_name(g.bot)
     recent = services.Attempt.objects.filter(learner=learner).order_by("-created_at")[:25]
     from learning.curriculum_progress import academy_map
     curriculum_rows = []
