@@ -314,6 +314,37 @@ class ArabicTests(Base):
         super().setUp()
         self.as_learner(self.younger)
 
+    def test_finished_text_can_be_answered_again(self):
+        """Regression (13 Dec): reopening a finished text showed question 1 locked, so taps did nothing."""
+        from domain import arabic as ar
+        t = ar.get_text("AR33")
+        url = reverse("arabic_text", args=["AR33"])
+        for i, q in enumerate(t["questions"]):
+            self.client.post(url, {"q": i, "try": 0, "choice": q["answer"]})
+        r = self.client.get(url)
+        self.assertContains(r, "data-finished")
+        self.assertContains(r, "Already answered correctly")
+        self.assertContains(r, 'name="action" value="again"')
+        # answer question 3 again: a fresh, open activity with enabled choices
+        r = self.client.post(url, {"q": 2, "action": "again"})
+        self.assertRedirects(r, url + "?q=2", fetch_redirect_response=False)
+        page = self.client.get(url + "?q=2")
+        self.assertNotContains(page, "<fieldset class=\"choices\" disabled")
+        self.client.post(url, {"q": 2, "try": 0, "choice": t["questions"][2]["answer"]})
+        self.assertEqual(Activity.objects.filter(learner=self.younger, item_ref="AR33:2").count(), 2)
+        # restart the whole text: every question open again, opening goes to question 1
+        self.client.post(url, {"action": "restart"})
+        self.assertNotContains(self.client.get(url), "data-finished")
+
+    def test_opening_a_text_resumes_at_first_unanswered_question(self):
+        from domain import arabic as ar
+        t = ar.get_text("AR33")
+        url = reverse("arabic_text", args=["AR33"])
+        self.client.post(url, {"q": 0, "try": 0, "choice": t["questions"][0]["answer"]})
+        r = self.client.get(url)
+        self.assertEqual(r.context["qi"], 1)
+        self.assertNotContains(r, "<fieldset class=\"choices\" disabled")
+
     def test_rtl_harakat_and_read_to_me_without_microphone(self):
         r = self.client.get(reverse("arabic_text", args=["AR1"]))
         self.assertContains(r, 'dir="rtl"')

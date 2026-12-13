@@ -44,15 +44,45 @@ def text(request, tid):
         t = arabic.get_text(tid)
     except KeyError:
         raise Http404
-    try:
-        qi = max(0, min(int(request.GET.get("q", request.POST.get("q", 0))), len(t["questions"]) - 1))
-    except ValueError:
-        qi = 0
+    n = len(t["questions"])
+
+    def latest(i):  # an open (fresh) try wins over earlier finished ones
+        qs = services.Activity.objects.filter(learner=learner, subject="arabic", item_ref=f"{tid}:{i}").order_by("-created_at")
+        return qs.filter(closed_at__isnull=True).first() or qs.first()
+
+    def new_try(i):
+        return services.start_activity(learner, "arabic", "comprehension", "practice", f"{tid}:{i}", f"{tid}:{i}",
+                                       learning_session_id(request), arabic.CONTENT_VERSION)
+
+    # "Answer again": a finished question (or the whole text) gets fresh activities; earlier answers stay in the record.
+    if request.method == "POST" and request.POST.get("action") in ("again", "restart"):
+        if request.POST.get("action") == "restart":
+            for i in range(n):
+                new_try(i)
+            return redirect(f"{request.path}?q=0")
+        try:
+            i = max(0, min(int(request.POST.get("q", 0)), n - 1))
+        except ValueError:
+            i = 0
+        new_try(i)
+        return redirect(f"{request.path}?q={i}")
+
+    states = [latest(i) for i in range(n)]
+    done = [a is not None and a.closed_at is not None for a in states]
+    if "q" in request.GET or "q" in request.POST:
+        try:
+            qi = max(0, min(int(request.GET.get("q", request.POST.get("q", 0))), n - 1))
+        except ValueError:
+            qi = 0
+    else:  # opening the text: go to the first question not answered yet
+        qi = next((i for i in range(n) if not done[i]), 0)
+    finished = all(done)
+    score = 0
+    for a in states:
+        final = a.attempts.order_by("-created_at").first() if a is not None and a.closed_at is not None else None
+        score += bool(final and final.correct)
     q = t["questions"][qi]
-    ref = f"{tid}:{qi}"
-    act = services.Activity.objects.filter(learner=learner, subject="arabic", item_ref=ref).order_by("-created_at").first()
-    if act is None:
-        act = services.start_activity(learner, "arabic", "comprehension", "practice", ref, ref, learning_session_id(request), arabic.CONTENT_VERSION)
+    act = states[qi] or new_try(qi)
     result = None
     if request.method == "POST" and act.closed_at is None:
         try:
@@ -86,9 +116,12 @@ def text(request, tid):
         highlight = result is not None and result["status"] == "incorrect" and i == q["evidence"]
         sentences.append({"i": i, "tokens": toks, "text": s, "highlight": highlight})
     last = act.attempts.order_by("-created_at").first()
+    chosen = last.response.get("choice") if last else None
     return render(request, "learning/arabic/text.html", _ctx(learner, t=t, q=q, qi=qi, act=act, result=result, sentences=sentences,
                                                              closed=act.closed_at is not None, answer_text=q["options"][q["answer"]],
-                                                             last_correct=bool(last and last.correct),
+                                                             last_correct=bool(last and last.correct), chosen=chosen,
+                                                             earlier=result is None and act.closed_at is not None,
+                                                             finished=finished, score=score, total=n,
                                                              next_q=qi + 1 if qi + 1 < len(t["questions"]) else None))
 
 

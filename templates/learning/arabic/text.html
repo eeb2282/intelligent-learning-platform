@@ -10,16 +10,23 @@
 {% for s in sentences %}<p class="ar-sent{% if s.highlight %} reread{% endif %}" data-sentence="{{ s.text }}">{% for tok in s.tokens %}{{ tok.lead }}<button type="button" class="w{% if tok.gloss %} has-gloss{% endif %}" data-say="{{ tok.t }}"{% if tok.gloss %} data-def="{{ tok.gloss.1 }}" data-ex="{{ tok.gloss.2 }}"{% endif %}>{{ tok.t }}</button>{{ tok.trail }}{% if not forloop.last %} {% endif %}{% endfor %}</p>{% endfor %}
 </article>
 <div class="gloss card" data-gloss hidden><p class="gloss-def"></p><p class="gloss-ex small"></p></div>
+{% if finished %}<section class="card notice" data-finished>
+  <p>أَنْهَيْتَ هٰذَا النَّصَّ. إِجَابَاتُكَ الصَّحِيحَةُ: {{ score }} / {{ total }}</p>
+  <p class="small muted" dir="ltr" lang="en">You have finished this text ({{ score }} of {{ total }} right). Look back at your answers, or start again.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="restart"><button class="btn" type="submit">اِبْدَأْ مِنْ جَدِيدٍ</button></form>
+</section>{% endif %}
 <section class="card question">
   <p class="small muted">{{ UI.questions }}: {{ qi|add:1 }} / {{ t.questions|length }}</p>
   <h2 class="prompt">{{ q.q }} <button type="button" class="say-inline" data-say="{{ q.q }}" aria-label="اِسْتَمِعْ إِلَى السُّؤَالِ"><span aria-hidden="true">🔊</span></button></h2>
   <form method="post">{% csrf_token %}<input type="hidden" name="q" value="{{ qi }}"><input type="hidden" name="try" value="{{ act.tries }}">
-    <fieldset class="choices" {% if closed %}disabled{% endif %}>{% for o in q.options %}<label class="choice"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required> {{ o }}</label>{% endfor %}</fieldset>
+    <fieldset class="choices" {% if closed %}disabled{% endif %}>{% for o in q.options %}<label class="choice{% if closed and forloop.counter0 == q.answer %} right{% endif %}{% if closed and forloop.counter0 == chosen and not last_correct %} wrong{% endif %}"><input type="radio" name="choice" value="{{ forloop.counter0 }}" required{% if closed and forloop.counter0 == chosen %} checked{% endif %}> {{ o }}</label>{% endfor %}</fieldset>
+    {% if earlier %}<div class="feedback fb-info" role="status"><p>أَجَبْتَ عَنْ هٰذَا السُّؤَالِ مِنْ قَبْلُ.</p><p class="small" dir="ltr" lang="en">Already answered{% if last_correct %} correctly{% endif %}. Tap “Answer again” to try it once more.</p></div>{% endif %}
     {% if result %}<div class="feedback fb-{{ result.status }}" role="status"><p>{{ result.message }}</p></div>{% endif %}
     {% if closed and not last_correct %}<p class="small">الْإِجَابَةُ الصَّحِيحَةُ: <strong>{{ answer_text }}</strong></p>{% endif %}
     {% if not closed %}<button class="btn primary" type="submit">{{ UI.check }}</button>
     {% elif next_q is not None %}<a class="btn primary" href="?q={{ next_q }}">السُّؤَالُ التَّالِي</a>
     {% else %}<a class="btn primary" href="{% url 'arabic_home' %}">أَحْسَنْتَ! عُدْ إِلَى النُّصُوصِ</a>{% endif %}
   </form>
+  {% if closed %}<form method="post" class="again">{% csrf_token %}<input type="hidden" name="q" value="{{ qi }}"><input type="hidden" name="action" value="again"><button class="btn ghost small" type="submit">أَجِبْ مَرَّةً أُخْرَى</button></form>{% endif %}
 </section>
 {% endblock %}

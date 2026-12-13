@@ -677,3 +677,6 @@ progress::-moz-progress-bar { background: var(--accent, var(--sky)); border-radi
     100% { transform: rotate(var(--a)) translateY(-120px) scale(1) rotate(160deg); opacity: 0; }
   }
 }
+form.again { margin-top: 10px; }
+.choices .choice.right, .choices .choice.right:has(input:checked) { border-color: var(--good); background: var(--good-bg); box-shadow: 0 3px 0 var(--good); }
+.choices .choice.wrong:has(input:checked) { border-color: var(--bad); background: var(--bad-bg); box-shadow: 0 3px 0 var(--bad); }
