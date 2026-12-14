@@ -203,7 +203,7 @@
       var u = ucis(), pos = O.positionAt(C, u, ply);
       if (!pos) return;
       viewPly = ply;
-      board.game = pos; board.sel = null; board.clearCoach();
+      board.clearEnd(); board.game = pos; board.sel = null; board.clearCoach();
       board.last = ply > 0 ? { from: u[ply - 1].slice(0, 2), to: u[ply - 1].slice(2, 4) } : null;
       board.enabled = false; setBadge(ply); board.render();
       replayBar.hidden = false;
@@ -369,10 +369,10 @@
       var reason = resigned ? "resignation" : st.reason;
       var youWin = (result === "1-0" && side === "w") || (result === "0-1" && side === "b");
       var draw = result === "1/2-1/2";
-      Sound.play("end");
       feed.add("Game over: " + result + " (" + reason + ")", "info");
       say(draw ? "draw" : youWin ? "lose" : "win");
       if (!live()) goLive();
+      endShow(resigned ? "resign" : reason === "checkmate" ? "mate" : draw ? "draw" : "other", youWin, resigned ? side : game.turn, reason);
       if (resultBox) {
         resultBox.hidden = false;
         resultBox.classList.toggle("won", youWin);
@@ -389,6 +389,47 @@
         })
         .catch(function () { feed.add("Couldn't save the game (connection problem). Your play still counts as practice.", "warning"); })
         .then(function () { if (K && game.history.length >= 2) runReview(epoch); });
+    }
+
+    // End-of-game moment on the board: checkmate (the beaten king tips over; confetti when you win),
+    // resignation (your king lies down, a white flag) and draws (a handshake). Never blocks the board.
+    function kingSq(color) {
+      var k = color === "w" ? "K" : "k";
+      for (var r = 1; r <= 8; r++) for (var f = 0; f < 8; f++) { var s = "abcdefgh"[f] + r; if (game.get(s) === k) return s; }
+      return null;
+    }
+    function endShow(kind, youWin, loser, reason) {
+      Sound.play(youWin ? "win" : kind === "draw" ? "end" : "lose");
+      var host = q("[data-board]");
+      if (!host) return;
+      var winner = loser === "w" ? "b" : "w";
+      if (kind === "mate" || kind === "resign") setTimeout(function () { if (live()) board.endMarks(kingSq(loser), kingSq(winner)); }, 260);
+      var old = host.querySelector(".endshow");
+      if (old) old.remove();
+      var texts = {
+        mate: youWin ? ["♚", "Checkmate!", "You won! Brilliant finish."] : ["♚", "Checkmate", "Good fight. Want a rematch?"],
+        resign: ["🏳️", "You resigned", opp.name + " wins this one. Shake it off and try again!"],
+        draw: ["🤝", "It's a draw", reason === "stalemate" ? "Stalemate: no legal moves, but no check." : "Nobody could break through."],
+        other: [youWin ? "🏆" : "⏱️", youWin ? "You won!" : opp.name + " won", reason === "time" ? "Out of time." : ""]
+      }[kind];
+      var el = document.createElement("div");
+      el.className = "endshow endshow-" + kind + (youWin ? " endshow-win" : "");
+      el.setAttribute("aria-hidden", "true");
+      if (youWin) {
+        var conf = document.createElement("div");
+        conf.className = "confetti";
+        for (var i = 0; i < 36; i++) conf.appendChild(document.createElement("span"));
+        el.appendChild(conf);
+      }
+      var card = document.createElement("div"); card.className = "endshow-card";
+      var ic = document.createElement("span"); ic.className = "endshow-icon"; ic.textContent = texts[0];
+      var h = document.createElement("strong"); h.className = "endshow-title"; h.textContent = texts[1];
+      var sub = document.createElement("span"); sub.className = "endshow-sub"; sub.textContent = texts[2];
+      card.appendChild(ic); card.appendChild(h); if (texts[2]) card.appendChild(sub);
+      el.appendChild(card);
+      host.appendChild(el);
+      setTimeout(function () { el.classList.add("out"); }, 3200);
+      setTimeout(function () { el.remove(); }, 3800);
     }
 
     // Post-game review: the three most important moments, with the engine's better move.

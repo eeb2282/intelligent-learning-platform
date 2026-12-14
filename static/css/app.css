@@ -717,3 +717,52 @@ form.again { margin-top: 10px; }
 .review-now.rv-mistake { border-color: var(--rv-mistake); } .review-now.rv-mistake .rv-sym { background: var(--rv-mistake); }
 .review-now.rv-blunder { border-color: var(--rv-blunder); } .review-now.rv-blunder .rv-sym { background: var(--rv-blunder); }
 .mv.cur.rv .mv-tag { color: #fff; }
+
+/* End of game: the beaten king tips over, the winner's king glows, a short banner (and confetti for a win). */
+.cb .piece .pc { transform-origin: 50% 88%; transition: transform .2s; }
+.cb .piece.toppled .pc { transform: rotate(84deg) translateY(4%); filter: grayscale(.35) drop-shadow(0 1.5px 0 rgba(0, 0, 0, .22)); }
+.cb .piece.crowned { filter: drop-shadow(0 0 6px #FFD34D) drop-shadow(0 0 14px rgba(255, 196, 0, .65)); }
+.endshow { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.endshow-card { display: grid; justify-items: center; gap: 4px; padding: 18px 28px 16px; border-radius: 22px; background: rgba(255, 255, 255, .96);
+  box-shadow: 0 14px 40px rgba(20, 18, 60, .35); text-align: center; max-width: 78%; border: 3px solid #D8DCE8; }
+.endshow-icon { font-size: clamp(2rem, 9vw, 3.4rem); line-height: 1; }
+.endshow-title { font-size: clamp(1.3rem, 5.5vw, 2.1rem); font-weight: 900; letter-spacing: -.01em; color: #1E2240; }
+.endshow-sub { font-size: clamp(.85rem, 3vw, 1rem); color: #4A4F6A; font-weight: 600; }
+.endshow-win .endshow-card { border-color: #FFC83D; background: linear-gradient(180deg, #FFFDF3, #FFF6D6); }
+.endshow-win .endshow-icon { color: #C99400; }
+.endshow-resign .endshow-card { border-color: #C9CDDA; }
+.endshow-draw .endshow-card { border-color: #9CC3F0; }
+.endshow.out { opacity: 0; transition: opacity .55s ease; }
+.confetti { position: absolute; inset: 0; }
+.confetti span { position: absolute; top: -6%; width: 2.2%; height: 3.6%; border-radius: 2px; background: #FFC83D; opacity: 0; }
+.confetti span:nth-child(4n+1) { background: #7A3CF0; } .confetti span:nth-child(4n+2) { background: #2E6FD8; }
+.confetti span:nth-child(4n+3) { background: #3BB273; border-radius: 50%; }
+.confetti span:nth-child(9n+1) { left: 4%; } .confetti span:nth-child(9n+2) { left: 15%; } .confetti span:nth-child(9n+3) { left: 26%; }
+.confetti span:nth-child(9n+4) { left: 37%; } .confetti span:nth-child(9n+5) { left: 48%; } .confetti span:nth-child(9n+6) { left: 59%; }
+.confetti span:nth-child(9n+7) { left: 70%; } .confetti span:nth-child(9n+8) { left: 81%; } .confetti span:nth-child(9n+9) { left: 92%; }
+@media (prefers-reduced-motion: no-preference) {
+  .cb .piece.toppled .pc { animation: king-topple 1s cubic-bezier(.5, 0, .3, 1.4) both; }
+  .cb .piece.crowned { animation: king-glow 1.6s ease-in-out 2 alternate; }
+  .endshow-card { animation: end-in .6s cubic-bezier(.2, 1.4, .4, 1) .35s both; }
+  .endshow-win .endshow-icon { animation: end-bounce .9s ease-in-out .9s 2; }
+  .endshow-resign .endshow-icon { display: inline-block; transform-origin: 20% 90%; animation: flag-wave .7s ease-in-out .8s 3 alternate; }
+  .confetti span { animation: confetti-fall 2.6s cubic-bezier(.3, .6, .5, 1) both; }
+  .confetti span:nth-child(5n+1) { animation-delay: .1s; animation-duration: 2.3s; }
+  .confetti span:nth-child(5n+2) { animation-delay: .35s; animation-duration: 2.8s; }
+  .confetti span:nth-child(5n+3) { animation-delay: .2s; animation-duration: 2.5s; }
+  .confetti span:nth-child(5n+4) { animation-delay: .5s; animation-duration: 3s; }
+  .confetti span:nth-child(3n) { --drift: -40px; } .confetti span:nth-child(3n+1) { --drift: 35px; }
+  @keyframes king-topple {
+    0% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 45% { transform: rotate(10deg); }
+    100% { transform: rotate(84deg) translateY(4%); }
+  }
+  @keyframes king-glow { from { filter: drop-shadow(0 0 2px #FFD34D); } to { filter: drop-shadow(0 0 8px #FFD34D) drop-shadow(0 0 20px rgba(255, 196, 0, .8)); } }
+  @keyframes end-in { from { transform: scale(.3) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes end-bounce { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(-8deg); } }
+  @keyframes flag-wave { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
+  @keyframes confetti-fall {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+    100% { opacity: .9; transform: translate(var(--drift, 10px), 115vh) rotate(720deg); }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

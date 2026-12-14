@@ -88,6 +88,8 @@
         else if (kind === "end") { [523, 659, 784].forEach(function (f, i) { Sound.tone(c, t + i * 0.12, f, 0, 0.16, "sine", 0.05); }); }
         else if (kind === "soft") this.tone(c, t, 300, 0, 0.06, "sine", 0.03);
         else if (kind === "great") { [659, 988].forEach(function (f, i) { Sound.tone(c, t + i * 0.09, f, 0, 0.14, "sine", 0.05); }); }
+        else if (kind === "win") { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { Sound.tone(c, t + i * 0.11, f, 0, i > 3 ? 0.35 : 0.16, "triangle", 0.05); }); }
+        else if (kind === "lose") { [392, 330, 262].forEach(function (f, i) { Sound.tone(c, t + i * 0.16, f, 0, 0.28, "sine", 0.04); }); }
         else if (kind === "brilliant") { [784, 988, 1175, 1568].forEach(function (f, i) { Sound.tone(c, t + i * 0.07, f, 0, 0.18, "triangle", 0.045); }); }
       } catch (e) { /* audio is optional */ }
     },
@@ -259,6 +261,17 @@
     if (instant && this.layer) { void this.layer.offsetWidth; this.layer.classList.remove("instant"); }
     this.drawArrows();
     this.drawBadge();
+  };
+
+  // End-of-game marks: the losing king tips over, the winning king glows. Cleared by clearEnd().
+  Board.prototype.endMarks = function (loserSq, winnerSq) {
+    var lo = loserSq && this.pieces[loserSq], wi = winnerSq && this.pieces[winnerSq];
+    if (lo) lo.el.classList.add("toppled");
+    if (wi) wi.el.classList.add("crowned");
+  };
+  Board.prototype.clearEnd = function () {
+    var self = this;
+    Object.keys(this.pieces).forEach(function (q) { self.pieces[q].el.classList.remove("toppled", "crowned"); });
   };
 
   // Live-review badge on a square's corner: {sq, key, sym, text} or null.
