@@ -139,4 +139,28 @@ t("no external URLs or inline styles in the chess polish files", () => {
   }
 });
 
+t("live review: textbook opening moves are recognised and named, off-book moves are not", () => {
+  assert.strictEqual(O.bookName(["e2e4"]), "Centre Game");          // first line that starts 1.e4
+  assert.strictEqual(O.bookName("e2e4 e7e5 g1f3 b8c6 f1c4".split(" ")), "Italian Game");
+  assert.strictEqual(O.bookName("d2d4 g8f6 c2c4 e7e6 b1c3 f8b4".split(" ")), "Nimzo-Indian Defence");
+  assert.strictEqual(O.bookName("e2e4 e7e5 d1h5".split(" ")), null);
+  assert.strictEqual(O.bookName([]), null);
+  assert.strictEqual(O.bookName(new Array(18).fill("e2e4")), null);   // never book after move 8
+});
+t("live review: labels follow the engine's assessment and give the better move for errors", () => {
+  const L = (as, book) => O.reviewLabel(as, book);
+  assert.strictEqual(L({ cls: "best", highlight: "brilliant", played: { san: "Nd6" } }).key, "brilliant");
+  assert.strictEqual(L({ cls: "best", highlight: "great", played: { san: "Nc7+" } }).key, "great");
+  assert.strictEqual(L({ cls: "best", played: { san: "e4" } }).key, "best");
+  assert.strictEqual(L({ cls: "good", loss: 20, played: { san: "a3" } }).key, "excellent");
+  assert.strictEqual(L({ cls: "good", loss: 45, played: { san: "a3" } }).key, "good");
+  const inacc = L({ cls: "good", loss: 90, played: { san: "h3" }, best: { san: "Nf3" } });
+  assert.strictEqual(inacc.key, "inaccuracy"); assert.strictEqual(inacc.detail, "Best was Nf3");
+  assert.strictEqual(L({ cls: "mistake", loss: 150, played: { san: "Qd2" }, best: { san: "Bd2" } }).sym, "?");
+  assert.strictEqual(L({ cls: "blunder", loss: 600, played: { san: "Qh5" }, best: { san: "Nf3" } }).sym, "??");
+  assert.strictEqual(L({ cls: "blunder" }, "Italian Game").key, "book");  // book wins: it is theory
+  assert.strictEqual(L(null, null), null);
+  Object.keys(O.REVIEW_KINDS).forEach(k => assert(O.REVIEW_KINDS[k].sym && O.REVIEW_KINDS[k].text));
+});
+
 console.log("opponents tests passed: " + n);

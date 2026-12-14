@@ -166,6 +166,86 @@
     sicilian: "Sicilian Defence", french: "French Defence", caro_kann: "Caro-Kann Defence",
     kings_indian: "King's Indian Defence", english: "English Opening", scandinavian: "Scandinavian Defence"
   };
+  // Extra well-known lines used only to recognise "book" (textbook) moves in live review; bots do not play them.
+  var REVIEW_BOOK = {
+    petrov: "e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4 d2d4 d6d5",
+    philidor: "e2e4 e7e5 g1f3 d7d6 d2d4 g8f6 b1c3 b8d7",
+    two_knights: "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8e7 e1g1 e8g8",
+    vienna: "e2e4 e7e5 b1c3 g8f6 g2g3 d7d5 e4d5 f6d5 f1g2",
+    kings_gambit: "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5",
+    pirc: "e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 g1f3 f8g7 f1e2 e8g8",
+    alekhine: "e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 g1f3",
+    sicilian_alapin: "e2e4 c7c5 c2c3 g8f6 e4e5 f6d5 d2d4 c5d4 g1f3",
+    sicilian_nc6: "e2e4 c7c5 g1f3 b8c6 d2d4 c5d4 f3d4 g8f6 b1c3 e7e5",
+    french_advance: "e2e4 e7e6 d2d4 d7d5 e4e5 c7c5 c2c3 b8c6 g1f3 d8b6",
+    caro_advance: "e2e4 c7c6 d2d4 d7d5 e4e5 c8f5 g1f3 e7e6 f1e2",
+    qgd_exchange: "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c4d5 e6d5 c1g5 f8e7",
+    qga: "d2d4 d7d5 c2c4 d5c4 g1f3 g8f6 e2e3 e7e6 f1c4 c7c5",
+    nimzo_indian: "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4 e2e3 e8g8 f1d3 d7d5",
+    queens_indian: "d2d4 g8f6 c2c4 e7e6 g1f3 b7b6 g2g3 c8b7 f1g2 f8e7",
+    grunfeld: "d2d4 g8f6 c2c4 g7g6 b1c3 d7d5 c4d5 f6d5 e2e4 d5c3 b2c3 f8g7",
+    catalan: "d2d4 g8f6 c2c4 e7e6 g2g3 d7d5 f1g2 f8e7 g1f3 e8g8",
+    dutch: "d2d4 f7f5 g2g3 g8f6 f1g2 e7e6 g1f3 f8e7 e1g1 e8g8",
+    reti: "g1f3 d7d5 c2c4 e7e6 g2g3 g8f6 f1g2 f8e7 e1g1 e8g8",
+    english_sym: "c2c4 c7c5 b1c3 b8c6 g2g3 g7g6 f1g2 f8g7"
+  };
+  var REVIEW_NAMES = {
+    petrov: "Petrov Defence", philidor: "Philidor Defence", two_knights: "Two Knights Defence", vienna: "Vienna Game",
+    kings_gambit: "King's Gambit", pirc: "Pirc Defence", alekhine: "Alekhine Defence", sicilian_alapin: "Sicilian Defence",
+    sicilian_nc6: "Sicilian Defence", french_advance: "French Defence", caro_advance: "Caro-Kann Defence",
+    qgd_exchange: "Queen's Gambit Declined", qga: "Queen's Gambit Accepted", nimzo_indian: "Nimzo-Indian Defence",
+    queens_indian: "Queen's Indian Defence", grunfeld: "Gr\u00fcnfeld Defence", catalan: "Catalan Opening",
+    dutch: "Dutch Defence", reti: "R\u00e9ti Opening", english_sym: "English Opening"
+  };
+
+  // Is the last move of `history` (uci list, from the normal starting position) a book move?
+  // Returns the opening's name, or null. Only the first 16 plies can be book.
+  function bookName(history) {
+    var ply = history.length;
+    if (!ply || ply > 16) return null;
+    var found = null;
+    [[BOOK, OPENING_NAMES], [REVIEW_BOOK, REVIEW_NAMES]].forEach(function (pair) {
+      Object.keys(pair[0]).forEach(function (n) {
+        if (found) return;
+        var line = pair[0][n].split(" ");
+        if (line.length < ply) return;
+        for (var i = 0; i < ply; i++) if (line[i] !== history[i]) return;
+        found = pair[1][n] || "Opening";
+      });
+    });
+    return found;
+  }
+
+  // Live-review label for one move, from the coach's assessment `as` (never a guess).
+  // Thresholds are in centipawns lost compared with the engine's best move.
+  var REVIEW_KINDS = {
+    book:       { sym: "\u{1F4D6}", text: "Book move" },
+    brilliant:  { sym: "!!", text: "Brilliant" },
+    great:      { sym: "!",  text: "Great move" },
+    best:       { sym: "\u2605", text: "Best move" },
+    excellent:  { sym: "\u{1F44D}", text: "Excellent" },
+    good:       { sym: "\u2713", text: "Good" },
+    forced:     { sym: "\u2192", text: "Only move" },
+    inaccuracy: { sym: "?!", text: "Inaccuracy" },
+    mistake:    { sym: "?",  text: "Mistake" },
+    blunder:    { sym: "??", text: "Blunder" }
+  };
+  function reviewLabel(as, book) {
+    var key;
+    if (book) key = "book";
+    else if (!as) return null;
+    else if (as.highlight === "brilliant" || as.highlight === "great") key = as.highlight;
+    else if (as.cls === "best" || as.cls === "forced" || as.cls === "blunder" || as.cls === "mistake") key = as.cls;
+    else if ((as.loss || 0) <= 30) key = "excellent";
+    else if (as.loss < 60) key = "good";
+    else key = "inaccuracy";
+    var k = REVIEW_KINDS[key];
+    var out = { key: key, sym: k.sym, text: k.text, san: as && as.played ? as.played.san : "" };
+    if (book) out.detail = book;
+    else if ((key === "inaccuracy" || key === "mistake" || key === "blunder") && as.best) out.detail = "Best was " + as.best.san;
+    return out;
+  }
+
   var QUIP_KEYS = ["start", "capture", "lose_piece", "check", "think", "win", "lose", "draw", "draw_yes", "draw_no"];
   var PIECE_POINTS = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   var START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
@@ -283,6 +363,11 @@
         if ((s.openings || []).length < (p.openings || []).length) out.push(o.id + ": opening variety must not shrink");
       }
     });
+    if (C) Object.keys(REVIEW_BOOK).forEach(function (n) {
+      var g = new C.Game();
+      if (!REVIEW_NAMES[n]) out.push("review book " + n + ": no name");
+      REVIEW_BOOK[n].split(" ").forEach(function (u, k) { if (!g.move(u)) out.push("review book " + n + ": illegal move " + u + " at ply " + k); });
+    });
     if (C) Object.keys(BOOK).forEach(function (n) {
       var g = new C.Game();
       BOOK[n].split(" ").forEach(function (u, k) { if (!g.move(u)) out.push("book " + n + ": illegal move " + u + " at ply " + k); });
@@ -292,7 +377,8 @@
 
   var api = { ROSTER: ROSTER, BOOK: BOOK, OPENING_NAMES: OPENING_NAMES, QUIP_KEYS: QUIP_KEYS, PIECE_POINTS: PIECE_POINTS,
               byId: byId, asBot: asBot, bookMove: bookMove, chooseMove: chooseMove, positionAt: positionAt,
-              moveRows: moveRows, materialSummary: materialSummary, validateRoster: validateRoster };
+              moveRows: moveRows, materialSummary: materialSummary, validateRoster: validateRoster,
+              REVIEW_BOOK: REVIEW_BOOK, REVIEW_KINDS: REVIEW_KINDS, bookName: bookName, reviewLabel: reviewLabel };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ILPOpponents = api;
 })(typeof self !== "undefined" ? self : this);

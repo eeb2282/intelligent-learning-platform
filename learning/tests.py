@@ -1019,6 +1019,8 @@ class ChessCoachTests(Base):
         self.assertContains(practice, 'data-coach-toggle aria-pressed="false"')
         self.assertContains(practice, "Coach off")
         self.assertNotContains(self.client.get(reverse("chess_play") + opp + "&mode=assessment"), "data-coach-toggle")
+        self.assertContains(practice, 'data-review-toggle aria-pressed="false"')   # live review: off by default
+        self.assertNotContains(self.client.get(reverse("chess_play") + opp + "&mode=assessment"), "data-review-toggle")
         self.older.chess_coach = False   # parent turned the coach off entirely
         self.older.save()
         self.assertNotContains(self.client.get(reverse("chess_play") + opp), "data-coach-toggle")

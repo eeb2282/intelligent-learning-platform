@@ -680,3 +680,40 @@ progress::-moz-progress-bar { background: var(--accent, var(--sky)); border-radi
 form.again { margin-top: 10px; }
 .choices .choice.right, .choices .choice.right:has(input:checked) { border-color: var(--good); background: var(--good-bg); box-shadow: 0 3px 0 var(--good); }
 .choices .choice.wrong:has(input:checked) { border-color: var(--bad); background: var(--bad-bg); box-shadow: 0 3px 0 var(--bad); }
+
+/* Live review: a badge on the moved piece's square, tags in the move list and a one-line verdict. */
+.chess-game { --rv-book: #9A6F4C; --rv-brilliant: #7A3CF0; --rv-great: #2E6FD8; --rv-best: #2F8F4E; --rv-excellent: #4E9F3D;
+  --rv-good: #6C8B66; --rv-forced: #7D8491; --rv-inaccuracy: #C98A12; --rv-mistake: #D9691F; --rv-blunder: #CC3333; }
+.mv-badge { position: absolute; z-index: 20; width: 7%; aspect-ratio: 1; transform: translate(-70%, -30%); border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: clamp(9px, 2.2vw, 15px); line-height: 1;
+  letter-spacing: -.04em; pointer-events: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); border: 2px solid #fff; background: var(--rv-good); }
+.rv-book .mv-badge, .mv-badge.rv-book { background: var(--rv-book); }
+.mv-badge.rv-brilliant { background: var(--rv-brilliant); } .mv-badge.rv-great { background: var(--rv-great); }
+.mv-badge.rv-best { background: var(--rv-best); } .mv-badge.rv-excellent { background: var(--rv-excellent); }
+.mv-badge.rv-forced { background: var(--rv-forced); } .mv-badge.rv-inaccuracy { background: var(--rv-inaccuracy); }
+.mv-badge.rv-mistake { background: var(--rv-mistake); } .mv-badge.rv-blunder { background: var(--rv-blunder); }
+@media (prefers-reduced-motion: no-preference) {
+  .mv-badge.fresh { animation: rv-pop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes rv-pop { from { transform: translate(-70%, -30%) scale(.2); opacity: 0; } to { transform: translate(-70%, -30%) scale(1); opacity: 1; } }
+}
+.mv .mv-tag { margin-inline-start: 3px; font-weight: 800; font-size: .85em; }
+.mv.rv-brilliant .mv-tag { color: var(--rv-brilliant); } .mv.rv-great .mv-tag { color: var(--rv-great); }
+.mv.rv-best .mv-tag { color: var(--rv-best); } .mv.rv-excellent .mv-tag { color: var(--rv-excellent); }
+.mv.rv-good .mv-tag { color: var(--rv-good); } .mv.rv-forced .mv-tag { color: var(--rv-forced); }
+.mv.rv-inaccuracy .mv-tag { color: var(--rv-inaccuracy); } .mv.rv-mistake .mv-tag { color: var(--rv-mistake); }
+.mv.rv-blunder .mv-tag { color: var(--rv-blunder); }
+.chess-game:not(.reviewing) .mv-tag { display: none; }
+.review-now { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 8px 12px; border-radius: 12px;
+  background: #F4F5F9; font-weight: 600; border-inline-start: 5px solid var(--rv-good); }
+.review-now .rv-sym { display: grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; color: #fff;
+  font-weight: 800; background: var(--rv-good); flex: none; }
+.review-now.rv-book { border-color: var(--rv-book); } .review-now.rv-book .rv-sym { background: var(--rv-book); }
+.review-now.rv-brilliant { border-color: var(--rv-brilliant); } .review-now.rv-brilliant .rv-sym { background: var(--rv-brilliant); }
+.review-now.rv-great { border-color: var(--rv-great); } .review-now.rv-great .rv-sym { background: var(--rv-great); }
+.review-now.rv-best { border-color: var(--rv-best); } .review-now.rv-best .rv-sym { background: var(--rv-best); }
+.review-now.rv-excellent { border-color: var(--rv-excellent); } .review-now.rv-excellent .rv-sym { background: var(--rv-excellent); }
+.review-now.rv-forced { border-color: var(--rv-forced); } .review-now.rv-forced .rv-sym { background: var(--rv-forced); }
+.review-now.rv-inaccuracy { border-color: var(--rv-inaccuracy); } .review-now.rv-inaccuracy .rv-sym { background: var(--rv-inaccuracy); }
+.review-now.rv-mistake { border-color: var(--rv-mistake); } .review-now.rv-mistake .rv-sym { background: var(--rv-mistake); }
+.review-now.rv-blunder { border-color: var(--rv-blunder); } .review-now.rv-blunder .rv-sym { background: var(--rv-blunder); }
+.mv.cur.rv .mv-tag { color: #fff; }

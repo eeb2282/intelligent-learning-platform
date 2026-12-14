@@ -106,7 +106,7 @@
   // opts: {side: "w"|"b" (only this side may move), onMove({from,to,promotion})}
   function Board(el, game, opts) {
     this.el = el; this.game = game; this.opts = opts || {};
-    this.flipped = false; this.sel = null; this.last = null; this.marks = {}; this.arrows = []; this.enabled = true;
+    this.flipped = false; this.sel = null; this.last = null; this.marks = {}; this.arrows = []; this.enabled = true; this.badge = null;
     this.uid = "b" + Math.random().toString(36).slice(2, 8);
     this.pieces = {}; this.sqEls = {}; this.built = null; this.drag = null; this.lastPtr = 0; this.promoBox = null;
     el.classList.add("cb");
@@ -258,6 +258,26 @@
     this.syncPieces(instant);
     if (instant && this.layer) { void this.layer.offsetWidth; this.layer.classList.remove("instant"); }
     this.drawArrows();
+    this.drawBadge();
+  };
+
+  // Live-review badge on a square's corner: {sq, key, sym, text} or null.
+  Board.prototype.drawBadge = function () {
+    var b = this.badge, el = this.badgeEl;
+    if (!b) { if (el) el.hidden = true; return; }
+    if (!el || el.parentNode !== this.el) {
+      el = this.badgeEl = document.createElement("span");
+      el.setAttribute("aria-hidden", "true");
+      this.el.appendChild(el);
+    }
+    var cr = this.colRow(b.sq);
+    el.className = "mv-badge rv-" + b.key + (b.fresh ? " fresh" : "");
+    el.textContent = b.sym;
+    el.title = b.text;
+    el.style.left = ((cr[0] + 1) * 12.5) + "%";
+    el.style.top = (cr[1] * 12.5) + "%";
+    el.hidden = false;
+    b.fresh = false;
   };
 
   Board.prototype.drawArrows = function () {

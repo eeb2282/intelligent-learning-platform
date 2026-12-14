@@ -137,6 +137,7 @@
     var commentator = K ? new K.Commentator({ gap: 2 }) : null;
     var gameId = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), saveBody = null;
     var viewPly = null, lastQuip = -99, lastOffer = -99;
+    var reviewOn = false, reviews = {}; // live review: ply (1-based) -> label
     var board = new B.Board(q("[data-board]"), game, { side: side, onMove: learnerMove });
     board.flipped = side === "b";
     board.render(true);
@@ -168,9 +169,11 @@
         [row.white, row.black].forEach(function (c) {
           if (!c) { var gap = document.createElement("span"); gap.className = "mv-gap"; li.appendChild(gap); return; }
           var b = document.createElement("button");
-          b.type = "button"; b.className = "mv" + (c.ply === cur ? " cur" : ""); b.textContent = c.san;
+          var rv = reviews[c.ply];
+          b.type = "button"; b.className = "mv" + (c.ply === cur ? " cur" : "") + (rv ? " rv rv-" + rv.key : ""); b.textContent = c.san;
+          if (rv) { var tag = document.createElement("span"); tag.className = "mv-tag"; tag.setAttribute("aria-hidden", "true"); tag.textContent = rv.sym; b.appendChild(tag); }
           b.setAttribute("data-ply", c.ply);
-          b.setAttribute("aria-label", "Show the position after move " + row.no + (c === row.black ? " for Black" : " for White") + ": " + c.san);
+          b.setAttribute("aria-label", "Show the position after move " + row.no + (c === row.black ? " for Black" : " for White") + ": " + c.san + (rv ? ", " + rv.text : ""));
           li.appendChild(b);
         });
         movesEl.appendChild(li);
@@ -202,7 +205,7 @@
       viewPly = ply;
       board.game = pos; board.sel = null; board.clearCoach();
       board.last = ply > 0 ? { from: u[ply - 1].slice(0, 2), to: u[ply - 1].slice(2, 4) } : null;
-      board.enabled = false; board.render();
+      board.enabled = false; setBadge(ply); board.render();
       replayBar.hidden = false;
       replayBar.querySelector("[data-replay-text]").textContent = ply === 0 ? "Looking at the starting position." :
         "Looking at move " + Math.ceil(ply / 2) + (ply % 2 ? "" : " (Black)") + ": " + game.history[ply - 1].san + ".";
@@ -213,9 +216,76 @@
       board.game = game; board.sel = null;
       var h = game.history[game.history.length - 1];
       board.last = h ? { from: h.uci.slice(0, 2), to: h.uci.slice(2, 4) } : null;
-      board.enabled = canMove(); board.render();
+      board.enabled = canMove(); setBadge(game.history.length); board.render();
       replayBar.hidden = true;
       renderMoves(); renderMaterial();
+    }
+
+    // ------------------------------------------------------------ live review
+    // Optional: labels every move (yours and the opponent's) as it happens: book, brilliant, great, best,
+    // excellent, good, inaccuracy, mistake or blunder. Labels come from the same engine check as the coach.
+    var reviewBtn = q("[data-review-toggle]"), reviewNow = q("[data-review-now]");
+    function setBadge(ply) {
+      var rv = reviewOn && ply > 0 ? reviews[ply] : null, u = game.history[ply - 1];
+      board.badge = rv && u ? { sq: u.uci.slice(2, 4), key: rv.key, sym: rv.sym, text: rv.text, fresh: rv.fresh } : null;
+      if (rv) rv.fresh = false;
+    }
+    function reviewLine(ply) {
+      var rv = reviews[ply], u = game.history[ply - 1];
+      if (!reviewNow) return;
+      if (!reviewOn || !rv || !u) { reviewNow.hidden = true; return; }
+      var who = (ply % 2 === 1) === (side === "w") ? "You" : opp.name;
+      reviewNow.className = "review-now rv-" + rv.key;
+      reviewNow.textContent = "";
+      var sym = document.createElement("span"); sym.className = "rv-sym"; sym.setAttribute("aria-hidden", "true"); sym.textContent = rv.sym;
+      var txt = document.createElement("span");
+      txt.textContent = who + " played " + u.san + ": " + rv.text + (rv.detail ? (rv.key === "book" ? " (" + rv.detail + ")." : ". " + rv.detail + ".") : ".");
+      reviewNow.appendChild(sym); reviewNow.appendChild(txt);
+      reviewNow.hidden = false;
+    }
+    function record(ply, as) {
+      var u = game.history[ply - 1];
+      if (!u) return;
+      var hist = game.history.slice(0, ply).map(function (h) { return h.uci; });
+      var rv = O.reviewLabel(as, O.bookName(hist));
+      if (!rv) return;
+      rv.fresh = true;
+      reviews[ply] = rv;
+      if (!reviewOn) return;
+      if (live() && ply === game.history.length) { setBadge(ply); board.render(); reviewLine(ply); }
+      renderMoves();
+    }
+    // Opponent moves are checked in the background, so the learner never waits for them.
+    function reviewBotMove(ply) {
+      var u = game.history[ply - 1], myEpoch = epoch;
+      if (!reviewOn || !u || reviews[ply]) return;
+      var hist = game.history.slice(0, ply).map(function (h) { return h.uci; });
+      if (O.bookName(hist)) { record(ply, null); return; }
+      bridge.run({ cmd: "assess", moves: hist.slice(0, -1), uci: u.uci, opts: { depth: 3, ms: 500 } }, 6000).then(function (as) {
+        if (myEpoch !== epoch || !as) return;
+        var now = game.history[ply - 1];
+        if (now && now.uci === u.uci) record(ply, as);
+      });
+    }
+    function setReview(on) {
+      reviewOn = !!on && mode !== "assessment";
+      try { localStorage.setItem("ilp.chess.review", reviewOn ? "1" : "0"); } catch (e) { /* private mode: not remembered */ }
+      if (reviewBtn) {
+        reviewBtn.setAttribute("aria-pressed", reviewOn ? "true" : "false");
+        reviewBtn.textContent = reviewOn ? "🔍 Live review on" : "🔍 Live review off";
+      }
+      box.classList.toggle("reviewing", reviewOn);
+      setBadge(live() ? game.history.length : viewPly);
+      board.render(); renderMoves(); reviewLine(game.history.length);
+    }
+    if (reviewBtn) {
+      reviewBtn.addEventListener("click", function () {
+        setReview(!reviewOn);
+        if (reviewOn) feed.add("🔍 Live review on: every move from now on gets a label, yours and " + opp.name + "'s. The labels come from this site's quick engine, so in tricky positions they can be a little harsh.", "info");
+      });
+      var savedReview = null;
+      try { savedReview = localStorage.getItem("ilp.chess.review"); } catch (e) { /* ignore */ }
+      if (savedReview === "1") setReview(true);
     }
     movesEl.addEventListener("click", function (e) {
       var b = e.target.closest(".mv"); if (b) showPly(parseInt(b.getAttribute("data-ply"), 10));
@@ -366,7 +436,7 @@
 
     function afterMove(m, byLearner) {
       Sound.play(Sound.forMove(m, game));
-      if (live()) { board.last = { from: m.from, to: m.to }; board.render(); }
+      if (live()) { board.last = { from: m.from, to: m.to }; setBadge(game.history.length); board.render(); }
       renderMoves(); renderMaterial(); drawClocks();
       var st = game.status();
       if (st.over) { finish(st); return true; }
@@ -390,7 +460,7 @@
           busy = false; thinking(false);
           if (!made) return;
           if (live()) board.clearCoach();
-          if (!afterMove(made, false)) { board.enabled = canMove(); if (live()) board.render(); refreshEval(); }
+          if (!afterMove(made, false)) { board.enabled = canMove(); if (live()) board.render(); refreshEval(); reviewBotMove(game.history.length); }
         }, Math.max(0, 450 + Math.random() * 250 - (Date.now() - t0)));
       });
     }
@@ -409,6 +479,7 @@
       bridge.run({ cmd: "assess", moves: hist.slice(0, -1), uci: made.uci, opts: { depth: 3, ms: 600 } }, 6000).then(function (as) {
         if (myEpoch !== epoch || over) return;
         busy = false;
+        if (as) record(hist.length, as);
         if (as && as.highlight && live()) celebrate(as.highlight, as.played.san);
         var note = as && coachOn ? commentator.next(as) : null; // coach off (or switched off while thinking): stay quiet
         if (note) {
@@ -456,6 +527,8 @@
       epoch++; busy = false; thinking(false); showRetry(false);
       if (game.turn === side) { game.undo(); game.undo(); } else game.undo();
       takebacks++;
+      Object.keys(reviews).forEach(function (k) { if (+k > game.history.length) delete reviews[k]; });
+      reviewLine(game.history.length);
       board.clearCoach();
       goLive();
       feed.add("Move taken back. Have another think!", "idea");

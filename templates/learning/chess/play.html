@@ -63,6 +63,7 @@
         <div class="caps" data-caps="me"></div>
         <div class="clock" data-clock-me hidden></div>
       </div>
+      {% if mode != "assessment" %}<p class="review-now" data-review-now aria-live="polite" hidden></p>{% endif %}
       <div class="replay-bar" data-replay hidden><span data-replay-text></span> <button class="btn small primary" type="button" data-live>Back to the game</button></div>
       <div class="board-controls">
         {% if mode != "assessment" %}<button class="btn small" type="button" data-undo>↶ Take back</button>{% endif %}
@@ -71,6 +72,7 @@
         <button class="btn small ghost" type="button" data-flip>⇅ Flip board</button>
         <button class="btn small ghost" type="button" data-sound aria-pressed="true">🔊 Sound on</button>
         {% if coach %}<button class="btn small ghost" type="button" data-coach-toggle aria-pressed="false">🧑‍🏫 Coach off</button>{% endif %}
+        {% if mode != "assessment" %}<button class="btn small ghost" type="button" data-review-toggle aria-pressed="false">🔍 Live review off</button>{% endif %}
         {% if mode != "assessment" %}<button class="btn small ghost" type="button" data-eval-toggle aria-pressed="false">📊 Eval bar</button>{% endif %}
       </div>
       {% if mode != "assessment" %}<div class="retry card" data-retry hidden>
